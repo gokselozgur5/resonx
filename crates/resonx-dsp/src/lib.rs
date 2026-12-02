@@ -15,3 +15,4 @@ pub mod synth;
 pub use chorus::StereoChorus;
 pub use delay::StereoDelay;
 pub use limiter::SoftLimiter;
+pub use reverb::StereoReverb;
