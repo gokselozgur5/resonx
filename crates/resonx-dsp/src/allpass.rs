@@ -58,3 +58,34 @@ fn compute_coeffs(sample_rate_hz: f32, freq_hz: f32, q: f32) -> (f32, f32, f32, 
     let b1_a1 = (-2.0 * cos_w) * inv_a0;
     (b0_a2, b1_a1, 1.0, b1_a1, b0_a2)
 }
+
+impl BiquadAllpass {
+    /// Creates an allpass filter (`1000.0` Hz, `Q = 0.7071`) at `sample_rate_hz`.
+    pub fn new(sample_rate_hz: f32) -> Self {
+        let sr = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        let (b0, b1, b2, a1, a2) = compute_coeffs(sr, DEFAULT_FREQ_HZ, DEFAULT_Q);
+        Self {
+            sample_rate_hz: sr,
+            freq_hz: DEFAULT_FREQ_HZ,
+            q: DEFAULT_Q,
+            b0,
+            b1,
+            b2,
+            a1,
+            a2,
+            z1: 0.0,
+            z2: 0.0,
+        }
+    }
+}
+
+impl Default for BiquadAllpass {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
+}
