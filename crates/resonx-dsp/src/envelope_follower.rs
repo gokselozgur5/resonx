@@ -188,4 +188,40 @@ mod tests {
         }
         assert!(fast.level() > slow.level() && slow.level() > 0.0);
     }
+
+    #[test]
+    fn test_envelope_follower_release_decay_and_rate_update() {
+        let mut env = E::new(1_000.0);
+        env.set_attack_ms(0.05);
+        env.set_release_ms(20.0);
+        for _ in 0..20 {
+            env.process_sample(1.0);
+        }
+        let peak = env.level();
+        let mut prev = peak;
+        for _ in 0..20 {
+            let out = env.process_sample(0.0);
+            assert!(out < prev && out > 0.0);
+            prev = out;
+        }
+        assert!(abs_f32(env.level() - peak * 0.367_879_45) < 0.02);
+
+        let mut fast = E::new(1_000.0);
+        fast.set_attack_ms(0.05);
+        fast.set_release_ms(5.0);
+        for _ in 0..20 {
+            fast.process_sample(1.0);
+        }
+        let mut slow = fast;
+        slow.set_release_ms(200.0);
+        let mut hi_sr = fast;
+        hi_sr.set_sample_rate_hz(4_000.0);
+        for _ in 0..10 {
+            fast.process_sample(0.0);
+            slow.process_sample(0.0);
+            hi_sr.process_sample(0.0);
+        }
+        assert!(fast.level() < slow.level() && slow.level() < 1.0);
+        assert!(hi_sr.level() > fast.level());
+    }
 }
