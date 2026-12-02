@@ -216,6 +216,7 @@ impl<const N: usize> Default for StereoFlanger<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::math::abs_f32;
 
     #[test]
     fn test_stereo_flanger_rate_clamping_and_edge_capacities() {
@@ -282,5 +283,44 @@ mod tests {
             f.set_mix(v);
             assert_eq!(f.mix(), exp);
         }
+    }
+
+    #[test]
+    fn test_stereo_flanger_fractional_delay_and_comb_notch_sweep() {
+        let mut interp = StereoFlanger::<8>::new(1_000.0);
+        interp.set_depth_samples(0.0);
+        interp.set_base_delay_samples(1.25);
+        interp.set_feedback(0.0);
+        interp.set_mix(1.0);
+        assert_eq!(interp.process_frame(1.0, 1.0), (0.0, 0.0));
+        let (l1, r1) = interp.process_frame(0.0, 0.0);
+        let (l2, r2) = interp.process_frame(0.0, 0.0);
+        assert!(abs_f32(l1 - 0.75) < 1e-6 && abs_f32(r1 - 0.75) < 1e-6);
+        assert!(abs_f32(l2 - 0.25) < 1e-6 && abs_f32(r2 - 0.25) < 1e-6);
+
+        let mut sweep = StereoFlanger::<16>::new(1_000.0);
+        sweep.set_rate_hz(5.0);
+        sweep.set_base_delay_samples(3.0);
+        sweep.set_depth_samples(1.5);
+        sweep.set_feedback(0.0);
+        sweep.set_mix(0.5);
+
+        let (mut min_peak, mut max_peak, mut win_peak) = (f32::INFINITY, 0.0_f32, 0.0_f32);
+        for i in 0..200 {
+            let x = fast_sin(i as f32 * TAU * 0.25);
+            let (l, _) = sweep.process_frame(x, x);
+            if i >= 10 {
+                win_peak = win_peak.max(abs_f32(l));
+                if (i - 10) % 10 == 9 {
+                    min_peak = min_peak.min(win_peak);
+                    max_peak = max_peak.max(win_peak);
+                    win_peak = 0.0;
+                }
+            }
+        }
+        assert!(
+            min_peak < 0.25 && max_peak > 0.9,
+            "notch={min_peak} peak={max_peak}"
+        );
     }
 }
