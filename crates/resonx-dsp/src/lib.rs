@@ -23,6 +23,7 @@ pub mod sample_and_hold;
 pub mod slew_limiter;
 pub mod stereo_width;
 pub mod synth;
+pub mod tilt_eq;
 pub mod tremolo;
 pub mod wavefolder;
 
@@ -42,5 +43,6 @@ pub use ring_mod::RingModulator;
 pub use sample_and_hold::SampleAndHold;
 pub use slew_limiter::SlewLimiter;
 pub use stereo_width::StereoWidth;
+pub use tilt_eq::TiltEq;
 pub use tremolo::StereoTremolo;
 pub use wavefolder::Wavefolder;
