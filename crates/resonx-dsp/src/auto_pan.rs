@@ -181,4 +181,31 @@ mod tests {
             assert_eq!(pan.rate_hz(), exp);
         }
     }
+
+    #[test]
+    fn test_auto_pan_depth_and_center_pan_clamping() {
+        let mut pan = AutoPan::default();
+        for (v, exp) in [
+            (-0.5, 0.0),
+            (f32::NEG_INFINITY, 0.0),
+            (2.0, 1.0),
+            (f32::INFINITY, 1.0),
+            (f32::NAN, 1.0),
+            (0.4, 0.4),
+        ] {
+            pan.set_depth(v);
+            assert_eq!(pan.depth(), exp);
+        }
+        for (v, exp) in [
+            (-2.0, -1.0),
+            (f32::NEG_INFINITY, -1.0),
+            (2.0, 1.0),
+            (f32::INFINITY, 1.0),
+            (f32::NAN, 0.0),
+            (-0.25, -0.25),
+        ] {
+            pan.set_center_pan(v);
+            assert_eq!(pan.center_pan(), exp);
+        }
+    }
 }
