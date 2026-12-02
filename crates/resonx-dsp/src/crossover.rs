@@ -165,3 +165,52 @@ impl Default for Crossover2Band {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Crossover2Band as C2B;
+
+    type Spec = (fn(&mut C2B, f32), fn(&C2B) -> f32, [f32; 4]);
+
+    #[test]
+    fn test_crossover_parameter_clamping_and_non_finite() {
+        let mut xo = C2B::default();
+        assert_eq!(xo, C2B::new(44_100.0));
+        assert_eq!((xo.sample_rate_hz(), xo.cutoff_hz()), (44_100.0, 1_000.0));
+        for (sr, exp) in [
+            (f32::NAN, 44_100.0),
+            (0.0, 1.0),
+            (-5.0, 1.0),
+            (5e5, 384_000.0),
+            (f32::INFINITY, 384_000.0),
+        ] {
+            assert_eq!(C2B::new(sr).sample_rate_hz(), exp);
+        }
+        let specs: [Spec; 2] = [
+            (
+                C2B::set_sample_rate_hz,
+                C2B::sample_rate_hz,
+                [1.0, 384_000.0, 44_100.0, 48_000.0],
+            ),
+            (
+                C2B::set_cutoff_hz,
+                C2B::cutoff_hz,
+                [40.0, 16_000.0, 1_000.0, 2_500.0],
+            ),
+        ];
+        for (set, get, [lo, hi, def, mid]) in specs {
+            for (v, exp) in [
+                (lo - 10.0, lo),
+                (f32::NEG_INFINITY, lo),
+                (hi + 10.0, hi),
+                (f32::INFINITY, hi),
+                (f32::NAN, def),
+                (-0.0, lo),
+                (mid, mid),
+            ] {
+                set(&mut xo, v);
+                assert_eq!(get(&xo).to_bits(), exp.to_bits());
+            }
+        }
+    }
+}
