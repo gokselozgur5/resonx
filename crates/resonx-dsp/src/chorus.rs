@@ -1,6 +1,6 @@
 //! Zero-allocation no_std stereo chorus with quadrature LFO modulation.
 
-use crate::math::clamp_f32;
+use crate::math::{clamp_f32, fast_cos, fast_sin, FloatExt, TAU};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -25,8 +25,27 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     }
 }
 
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn read_interpolated(buf: &[f32], write_idx: usize, delay: f32) -> f32 {
+    let n = buf.len();
+    let d = clamp_f32(delay, 0.0, (n - 1) as f32);
+    let off0 = (d as usize).min(n - 1);
+    let frac = d - (off0 as f32);
+    let s0 = buf[(write_idx + n - off0) % n];
+    let s1 = buf[(write_idx + n - (off0 + 1).min(n - 1)) % n];
+    s0 + (s1 - s0) * frac
+}
+
 /// Fixed-capacity zero-allocation stereo chorus with quadrature LFO modulation.
-#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq)]
 pub struct StereoChorus<const N: usize> {
     left_buf: [f32; N],
@@ -121,6 +140,32 @@ impl<const N: usize> StereoChorus<N> {
         self.right_buf.fill(0.0);
         self.write_idx = 0;
         self.lfo_phase = 0.0;
+    }
+
+    /// Processes one stereo frame with quadrature LFO modulation and linear interpolation.
+    #[inline]
+    pub fn process_frame(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let in_l = sanitize_sample(left);
+        let in_r = sanitize_sample(right);
+        let dry = 1.0 - self.mix;
+        if N == 0 {
+            return (in_l * dry, in_r * dry);
+        }
+        self.left_buf[self.write_idx] = in_l;
+        self.right_buf[self.write_idx] = in_r;
+
+        let angle = self.lfo_phase * TAU;
+        let delay_l = self.base_delay_samples + self.depth_samples * fast_sin(angle);
+        let delay_r = self.base_delay_samples + self.depth_samples * fast_cos(angle);
+        let wet_l = read_interpolated(&self.left_buf, self.write_idx, delay_l);
+        let wet_r = read_interpolated(&self.right_buf, self.write_idx, delay_r);
+
+        self.write_idx = (self.write_idx + 1) % N;
+        self.lfo_phase += self.rate_hz / self.sample_rate_hz;
+        if self.lfo_phase >= 1.0 {
+            self.lfo_phase -= self.lfo_phase.floor_approx();
+        }
+        (in_l * dry + wet_l * self.mix, in_r * dry + wet_r * self.mix)
     }
 }
 
