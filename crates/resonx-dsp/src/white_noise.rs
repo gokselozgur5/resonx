@@ -116,6 +116,7 @@ impl Default for WhiteNoise {
 #[cfg(test)]
 mod tests {
     use super::{WhiteNoise as WN, DEFAULT_SEED};
+    use crate::math::{abs_f32, fast_cos, fast_sin, TAU};
 
     #[test]
     fn test_white_noise_zero_seed_fallback_and_gain_clamping() {
@@ -202,5 +203,48 @@ mod tests {
             .iter()
             .zip(expected)
             .all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
+
+    fn band_energy(wn: &mut WN, bins: [usize; 3]) -> f32 {
+        const N: usize = 512;
+        const BLOCKS: usize = 16;
+        let mut buf = [0.0_f32; N];
+        let mut total = 0.0_f32;
+        for _ in 0..BLOCKS {
+            wn.fill_block(&mut buf);
+            for k in bins {
+                let w = TAU * (k as f32) / (N as f32);
+                let (mut re, mut im) = (0.0_f32, 0.0_f32);
+                for (i, &x) in buf.iter().enumerate() {
+                    let phase = w * (i as f32);
+                    re += x * fast_cos(phase);
+                    im += x * fast_sin(phase);
+                }
+                total += re * re + im * im;
+            }
+        }
+        total / ((BLOCKS * bins.len()) as f32)
+    }
+
+    #[test]
+    fn test_white_noise_uniform_distribution_and_flat_spectrum() {
+        const SAMPLES: usize = 16_384;
+        let mut wn = WN::new(DEFAULT_SEED);
+        let (mut sum, mut sum_sq, mut quarters) = (0.0_f32, 0.0_f32, [0usize; 4]);
+        for _ in 0..SAMPLES {
+            let x = wn.next_sample();
+            sum += x;
+            sum_sq += x * x;
+            let idx = (((x + 1.0) * 2.0) as usize).min(3);
+            quarters[idx] += 1;
+        }
+        let mean = sum / (SAMPLES as f32);
+        let variance = sum_sq / (SAMPLES as f32) - mean * mean;
+        assert!(abs_f32(mean) < 0.03 && (0.28..=0.38).contains(&variance));
+        assert!(quarters.iter().all(|&q| q > 3_600));
+
+        let (mut wl, mut wh) = (WN::new(DEFAULT_SEED), WN::new(DEFAULT_SEED));
+        let ratio = band_energy(&mut wl, [2, 3, 4]) / band_energy(&mut wh, [32, 48, 64]);
+        assert!((0.5..=2.0).contains(&ratio));
     }
 }
