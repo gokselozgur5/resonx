@@ -398,4 +398,48 @@ mod tests {
             assert!(abs_f32(h - 0.5 * (d + w)) < 1e-6);
         }
     }
+
+    #[test]
+    fn test_auto_wah_reset_block_parity_and_silence() {
+        let mut aw = AutoWah::new(48_000.0);
+        let fresh = aw;
+        for bad in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(aw.process_sample(bad).to_bits(), 0);
+        }
+        assert_eq!(aw, fresh);
+        assert!(aw.process_sample(f32::MAX).is_finite());
+        assert!(aw.process_sample(-f32::MAX).is_finite());
+        assert!(AutoWah::new(1.0).process_sample(0.5).is_finite());
+
+        aw.reset();
+        aw.set_min_freq_hz(2_500.0);
+        aw.set_max_freq_hz(800.0);
+        aw.set_q(5.0);
+        aw.set_sensitivity(2.0);
+        aw.set_mix(0.75);
+        let configured = aw;
+        let mut block_aw = aw;
+        let mut block = [0.0, 0.5, -0.35, 0.8, f32::NAN, f32::INFINITY, -0.25];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = aw.process_sample(*s);
+            assert!(s.is_finite());
+        }
+        let mut replayed = block;
+        block_aw.process_block(&mut block);
+        assert!(block
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert_eq!(block_aw, aw);
+        block_aw.reset();
+        assert_eq!(block_aw, configured);
+        block_aw.process_block(&mut []);
+        assert_eq!(block_aw, configured);
+        block_aw.process_block(&mut replayed);
+        assert!(replayed
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
 }
