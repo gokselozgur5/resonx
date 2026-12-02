@@ -181,3 +181,51 @@ impl<const N: usize> Default for StereoChorus<N> {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_stereo_chorus_parameter_clamping_and_non_finite() {
+        let mut chorus = StereoChorus::<16>::new(f32::NAN);
+        assert_eq!(chorus.sample_rate_hz(), 44_100.0);
+
+        chorus.set_sample_rate_hz(0.0);
+        assert_eq!(chorus.sample_rate_hz(), 1.0);
+        chorus.set_sample_rate_hz(f32::INFINITY);
+        assert_eq!(chorus.sample_rate_hz(), 384_000.0);
+        chorus.set_sample_rate_hz(f32::NEG_INFINITY);
+        assert_eq!(chorus.sample_rate_hz(), 1.0);
+        chorus.set_sample_rate_hz(f32::NAN);
+        assert_eq!(chorus.sample_rate_hz(), 44_100.0);
+
+        chorus.set_rate_hz(0.0);
+        assert_eq!(chorus.rate_hz(), 0.05);
+        chorus.set_rate_hz(50.0);
+        assert_eq!(chorus.rate_hz(), 10.0);
+        chorus.set_rate_hz(f32::NAN);
+        assert_eq!(chorus.rate_hz(), 0.8);
+
+        chorus.set_depth_samples(-1.0);
+        assert_eq!(chorus.depth_samples(), 0.0);
+        chorus.set_depth_samples(100.0);
+        assert_eq!(chorus.depth_samples(), 15.0);
+        chorus.set_base_delay_samples(-1.0);
+        assert_eq!(chorus.base_delay_samples(), 0.0);
+        chorus.set_base_delay_samples(100.0);
+        assert_eq!(chorus.base_delay_samples(), 15.0);
+
+        chorus.set_mix(f32::INFINITY);
+        assert_eq!(chorus.mix(), 1.0);
+        chorus.set_mix(-0.2);
+        assert_eq!(chorus.mix(), 0.0);
+        chorus.set_mix(f32::NAN);
+        assert_eq!(chorus.mix(), 0.5);
+
+        let mut zero_cap = StereoChorus::<0>::default();
+        assert_eq!(zero_cap.process_frame(0.8, -0.4), (0.4, -0.2));
+        let mut one_cap = StereoChorus::<1>::default();
+        assert_eq!(one_cap.process_frame(0.8, -0.4), (0.8, -0.4));
+    }
+}
