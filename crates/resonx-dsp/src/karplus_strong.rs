@@ -220,3 +220,50 @@ impl<const N: usize> Default for KarplusStrong<N> {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::KarplusStrong as KS;
+
+    fn check(ks: &mut KS<64>, set: fn(&mut KS<64>, f32), get: fn(&KS<64>) -> f32, r: [f32; 4]) {
+        let [lo, hi, def, mid] = r;
+        for (v, exp) in [
+            (lo - 10.0, lo),
+            (f32::NEG_INFINITY, lo),
+            (hi + 10.0, hi),
+            (f32::INFINITY, hi),
+            (f32::NAN, def),
+            (-0.0, if lo <= 0.0 { 0.0 } else { lo }),
+            (mid, mid),
+        ] {
+            set(ks, v);
+            assert_eq!(get(ks).to_bits(), exp.to_bits());
+        }
+    }
+
+    #[test]
+    fn test_karplus_strong_parameter_clamping_and_non_finite() {
+        let mut ks = KS::<64>::default();
+        assert_eq!(ks, KS::<64>::new(44_100.0));
+        assert_eq!(
+            (ks.sample_rate_hz(), ks.decay(), ks.damping()),
+            (44_100.0, 0.992, 0.3)
+        );
+        for (sr, exp) in [(f32::NAN, 44_100.0), (0.0, 1.0), (5e5, 384_000.0)] {
+            assert_eq!(KS::<64>::new(sr).sample_rate_hz(), exp);
+        }
+        check(
+            &mut ks,
+            KS::set_sample_rate_hz,
+            KS::sample_rate_hz,
+            [1.0, 384_000.0, 44_100.0, 48_000.0],
+        );
+        check(
+            &mut ks,
+            KS::set_decay,
+            KS::decay,
+            [0.90, 0.999, 0.992, 0.96],
+        );
+        check(&mut ks, KS::set_damping, KS::damping, [0.0, 1.0, 0.3, 0.65]);
+    }
+}
