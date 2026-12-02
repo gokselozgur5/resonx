@@ -212,3 +212,42 @@ impl<const N: usize> Default for StereoFlanger<N> {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_stereo_flanger_rate_clamping_and_edge_capacities() {
+        let mut f = StereoFlanger::<16>::new(f32::NAN);
+        assert_eq!(f, StereoFlanger::<16>::default());
+        assert_eq!(f.sample_rate_hz(), 44_100.0);
+
+        for (v, exp) in [
+            (0.0, 1.0),
+            (f32::INFINITY, 384_000.0),
+            (f32::NEG_INFINITY, 1.0),
+            (f32::NAN, 44_100.0),
+            (48_000.0, 48_000.0),
+        ] {
+            f.set_sample_rate_hz(v);
+            assert_eq!(f.sample_rate_hz(), exp);
+        }
+        for (v, exp) in [
+            (0.0, 0.05),
+            (f32::NEG_INFINITY, 0.05),
+            (50.0, 10.0),
+            (f32::INFINITY, 10.0),
+            (f32::NAN, 0.5),
+            (2.5, 2.5),
+        ] {
+            f.set_rate_hz(v);
+            assert_eq!(f.rate_hz(), exp);
+        }
+
+        let mut zero_cap = StereoFlanger::<0>::default();
+        assert_eq!(zero_cap.process_frame(0.8, -0.4), (0.4, -0.2));
+        let mut one_cap = StereoFlanger::<1>::default();
+        assert_eq!(one_cap.process_frame(0.8, -0.4), (0.8, -0.4));
+    }
+}
