@@ -157,6 +157,13 @@ impl<const N: usize> StereoDelay<N> {
             in_r * dry + delayed_r * self.mix,
         )
     }
+
+    /// Processes stereo audio buffers in place without allocating.
+    pub fn process_block(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            (*l, *r) = self.process_frame(*l, *r);
+        }
+    }
 }
 
 impl<const N: usize> Default for StereoDelay<N> {
