@@ -276,4 +276,30 @@ mod tests {
         assert!(hi_h3 > 100.0 && hi_h3 > lo_h3 * 10.0);
         assert!(tone_mag_sq(&hi, 0.0, 48_000.0) < 1.0);
     }
+
+    #[test]
+    fn test_harmonic_exciter_low_frequency_attenuation_and_bypass() {
+        let low_dry = render_tone(5_000.0, 5.0, 0.0, 80.0);
+        let low = render_tone(5_000.0, 5.0, 0.5, 80.0);
+        let high = render_tone(5_000.0, 5.0, 0.5, 5_000.0);
+        let max_err = low
+            .iter()
+            .zip(low_dry.iter())
+            .map(|(&a, &b)| abs_f32(a - b))
+            .fold(0.0_f32, f32::max);
+        assert!(max_err < 0.05);
+        assert!(
+            tone_mag_sq(&low, 160.0, 48_000.0) * 100.0 < tone_mag_sq(&high, 10_000.0, 48_000.0)
+        );
+        assert!(
+            tone_mag_sq(&low, 240.0, 48_000.0) * 100.0 < tone_mag_sq(&high, 15_000.0, 48_000.0)
+        );
+
+        let open = render_tone(1_000.0, 2.5, 0.5, 1_600.0);
+        let attenuated = render_tone(12_000.0, 2.5, 0.5, 1_600.0);
+        assert!(
+            tone_mag_sq(&open, 3_200.0, 48_000.0)
+                > tone_mag_sq(&attenuated, 3_200.0, 48_000.0) * 100.0
+        );
+    }
 }
