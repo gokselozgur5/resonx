@@ -276,4 +276,33 @@ mod tests {
         eq.set_gain_db(12.0);
         assert!(tone_energy(&mut eq, 3_000.0) > 6.5 && tone_energy(&mut eq, 1_000.0) < 1.0);
     }
+
+    #[test]
+    fn test_parametric_band_q_bandwidth_selectivity() {
+        let mut eq = PB::new(48_000.0);
+        eq.set_freq_hz(1_000.0);
+        eq.set_gain_db(12.0);
+
+        eq.set_q(0.5);
+        let (w_c, w_lo, w_hi) = (
+            tone_energy(&mut eq, 1_000.0),
+            tone_energy(&mut eq, 700.0),
+            tone_energy(&mut eq, 1_500.0),
+        );
+        eq.set_q(10.0);
+        let (n_c, n_lo, n_hi) = (
+            tone_energy(&mut eq, 1_000.0),
+            tone_energy(&mut eq, 700.0),
+            tone_energy(&mut eq, 1_500.0),
+        );
+        assert!(w_c > 7.0 && n_c > 7.0);
+        assert!(n_lo < w_lo * 0.4 && n_hi < w_hi * 0.4 && n_hi < 1.0);
+
+        eq.set_gain_db(-12.0);
+        eq.set_q(0.5);
+        let cut_wide = tone_energy(&mut eq, 1_500.0);
+        eq.set_q(10.0);
+        let cut_narrow = tone_energy(&mut eq, 1_500.0);
+        assert!(cut_wide < cut_narrow * 0.5 && cut_narrow > 0.35);
+    }
 }
