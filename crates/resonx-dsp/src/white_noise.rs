@@ -144,4 +144,31 @@ mod tests {
             assert_eq!(wn.gain().to_bits(), exp.to_bits());
         }
     }
+
+    #[test]
+    fn test_white_noise_seed_determinism_and_bipolar_range() {
+        let (seed_a, seed_b) = (0x1234_5678_9ABC_DEF0, 0x0FED_CBA9_8765_4321);
+        let (mut a, mut b, mut c) = (WN::new(seed_a), WN::new(seed_a), WN::new(seed_b));
+        let (mut half, mut max_boost, mut muted) =
+            (WN::new(seed_a), WN::new(seed_a), WN::new(seed_a));
+        half.set_gain(0.5);
+        max_boost.set_gain(2.0);
+        muted.set_gain(0.0);
+
+        let (mut seen_high, mut seen_low, mut seen_diff) = (false, false, false);
+        for _ in 0..10_000 {
+            let (va, vb, vc) = (a.next_sample(), b.next_sample(), c.next_sample());
+            let (vh, vd) = (half.next_sample(), max_boost.next_sample());
+            assert_eq!(va.to_bits(), vb.to_bits());
+            assert!(va.is_finite() && (-1.0..=1.0).contains(&va));
+            assert!(vc.is_finite() && (-1.0..=1.0).contains(&vc));
+            assert!(vh.is_finite() && (-0.5..=0.5).contains(&vh));
+            assert!(vd.is_finite() && (-1.0..=1.0).contains(&vd));
+            assert_eq!(muted.next_sample().to_bits(), 0);
+            seen_high |= va > 0.9;
+            seen_low |= va < -0.9;
+            seen_diff |= va != vc;
+        }
+        assert!(seen_high && seen_low && seen_diff);
+    }
 }
