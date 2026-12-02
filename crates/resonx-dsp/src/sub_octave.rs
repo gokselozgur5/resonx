@@ -200,3 +200,48 @@ impl Default for SubOctave {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::SubOctave as SO;
+
+    type Spec = (fn(&mut SO, f32), fn(&SO) -> f32, [f32; 4]);
+
+    #[test]
+    fn test_sub_octave_parameter_clamping_and_non_finite() {
+        let mut s = SO::default();
+        assert_eq!(s, SO::new(44_100.0));
+        assert_eq!(s.sample_rate_hz(), 44_100.0);
+        assert_eq!(
+            (s.sub1_level(), s.sub2_level(), s.dry_level()),
+            (0.5, 0.25, 1.0)
+        );
+        for (sr, exp) in [(f32::NAN, 44_100.0), (0.0, 1.0), (5e5, 384_000.0)] {
+            assert_eq!(SO::new(sr).sample_rate_hz(), exp);
+        }
+        let specs: [Spec; 4] = [
+            (
+                SO::set_sample_rate_hz,
+                SO::sample_rate_hz,
+                [1.0, 384_000.0, 44_100.0, 48_000.0],
+            ),
+            (SO::set_sub1_level, SO::sub1_level, [0.0, 1.0, 0.5, 0.7]),
+            (SO::set_sub2_level, SO::sub2_level, [0.0, 1.0, 0.25, 0.4]),
+            (SO::set_dry_level, SO::dry_level, [0.0, 1.0, 1.0, 0.35]),
+        ];
+        for (set, get, [lo, hi, def, mid]) in specs {
+            for (v, exp) in [
+                (lo - 10.0, lo),
+                (f32::NEG_INFINITY, lo),
+                (hi + 10.0, hi),
+                (f32::INFINITY, hi),
+                (f32::NAN, def),
+                (-0.0, if lo <= 0.0 { 0.0 } else { lo }),
+                (mid, mid),
+            ] {
+                set(&mut s, v);
+                assert_eq!(get(&s).to_bits(), exp.to_bits());
+            }
+        }
+    }
+}
