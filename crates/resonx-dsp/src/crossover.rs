@@ -249,4 +249,23 @@ mod tests {
         let (_, lo_4k, hi_4k, _) = measure_bands(4_000.0, 1_000.0, 48_000.0);
         assert!(hi_250 > lo_250 * 100.0 && lo_4k > hi_4k * 100.0);
     }
+
+    #[test]
+    fn test_crossover_flat_sum_magnitude_reconstruction() {
+        for (cutoff, sr) in [(1_000.0, 48_000.0), (2_400.0, 48_000.0), (500.0, 96_000.0)] {
+            for freq in [187.5, 375.0, 750.0, 1_500.0, 3_000.0, 6_000.0, 12_000.0] {
+                let (in_e, _, _, sum_e) = measure_bands(cutoff, freq, sr);
+                assert!(abs_f32(sum_e / in_e - 1.0) < 1e-3);
+            }
+        }
+        let mut xo = C2B::new(48_000.0);
+        xo.set_cutoff_hz(1_200.0);
+        let mut impulse_energy = 0.0_f32;
+        for n in 0..4_096 {
+            let (lo, hi) = xo.process_sample(if n == 0 { 1.0 } else { 0.0 });
+            let s = lo + hi;
+            impulse_energy += s * s;
+        }
+        assert!(abs_f32(impulse_energy - 1.0) < 1e-3);
+    }
 }
