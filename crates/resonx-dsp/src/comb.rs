@@ -150,6 +150,7 @@ impl<const N: usize> Default for CombFilter<N> {
 #[cfg(test)]
 mod tests {
     use super::CombFilter;
+    use crate::math::abs_f32;
 
     fn check_param(
         comb: &mut CombFilter<8>,
@@ -197,5 +198,46 @@ mod tests {
             CombFilter::damping,
             [0.0, 1.0, 0.2, 0.65],
         );
+    }
+
+    #[test]
+    fn test_comb_filter_boundary_capacities_and_impulse_decay() {
+        let mut zero = CombFilter::<0>::default();
+        zero.set_delay_samples(8.0);
+        assert_eq!(zero.delay_samples(), 1.0);
+        assert_eq!(zero.process_sample(0.8).to_bits(), 0);
+
+        let mut one = CombFilter::<1>::default();
+        one.set_delay_samples(8.0);
+        one.set_damping(0.0);
+        one.set_feedback(0.5);
+        assert_eq!(one.delay_samples(), 1.0);
+        assert_eq!(one.process_sample(1.0), 0.0);
+        assert_eq!(one.process_sample(0.0), 1.0);
+        assert_eq!(one.process_sample(0.0), 0.5);
+
+        let mut frac = CombFilter::<8>::new();
+        frac.set_delay_samples(1.25);
+        frac.set_feedback(0.0);
+        assert_eq!(frac.process_sample(1.0), 0.0);
+        assert!(abs_f32(frac.process_sample(0.0) - 0.75) < 1e-6);
+        assert!(abs_f32(frac.process_sample(0.0) - 0.25) < 1e-6);
+
+        let mut decay = CombFilter::<8>::new();
+        decay.set_delay_samples(4.0);
+        decay.set_feedback(0.5);
+        decay.set_damping(0.0);
+        assert_eq!(decay.process_sample(1.0), 0.0);
+        for n in 1..=16 {
+            let y = decay.process_sample(0.0);
+            let exp = match n {
+                4 => 1.0,
+                8 => 0.5,
+                12 => 0.25,
+                16 => 0.125,
+                _ => 0.0,
+            };
+            assert!(abs_f32(y - exp) < 1e-6, "sample {n}: got {y}");
+        }
     }
 }
