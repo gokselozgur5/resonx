@@ -1,6 +1,6 @@
 //! Zero-allocation no_std first-order shelving tilt equalizer.
 
-use crate::math::clamp_f32;
+use crate::math::{clamp_f32, db_to_linear, fast_cos, fast_sin, PI};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -20,6 +20,21 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     } else {
         clamped
     }
+}
+
+#[inline]
+fn compute_coeffs(sample_rate_hz: f32, pivot_hz: f32, tilt_db: f32) -> (f32, f32, f32) {
+    if tilt_db == 0.0 {
+        return (1.0, 0.0, 0.0);
+    }
+    let effective_pivot = clamp_f32(pivot_hz, 0.1, sample_rate_hz * 0.49);
+    let angle = PI * effective_pivot / sample_rate_hz;
+    let cos_a = fast_cos(angle);
+    let w = fast_sin(angle) / if cos_a > 1e-4 { cos_a } else { 1e-4 };
+    let g = db_to_linear(tilt_db);
+    let gw = g * w;
+    let inv_a0 = 1.0 / (1.0 + gw);
+    ((g + w) * inv_a0, (w - g) * inv_a0, (gw - 1.0) * inv_a0)
 }
 
 /// First-order shelving tilt equalizer around a configurable pivot frequency.
@@ -67,6 +82,35 @@ impl TiltEq {
     /// Returns the tilt pivot frequency in Hertz (`200.0..=5000.0`).
     pub fn pivot_hz(&self) -> f32 {
         self.pivot_hz
+    }
+
+    #[inline]
+    fn update_coeffs(&mut self) {
+        (self.b0, self.b1, self.a1) =
+            compute_coeffs(self.sample_rate_hz, self.pivot_hz, self.tilt_db);
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        self.update_coeffs();
+    }
+
+    /// Sets tilt shelf gain clamped to `-12.0..=12.0` dB, defaulting on `NaN`.
+    pub fn set_tilt_db(&mut self, tilt_db: f32) {
+        self.tilt_db = sanitize_param(tilt_db, MIN_TILT_DB, MAX_TILT_DB, DEFAULT_TILT_DB);
+        self.update_coeffs();
+    }
+
+    /// Sets tilt pivot frequency clamped to `200.0..=5000.0` Hz, defaulting on `NaN`.
+    pub fn set_pivot_hz(&mut self, pivot_hz: f32) {
+        self.pivot_hz = sanitize_param(pivot_hz, MIN_PIVOT_HZ, MAX_PIVOT_HZ, DEFAULT_PIVOT_HZ);
+        self.update_coeffs();
     }
 }
 
