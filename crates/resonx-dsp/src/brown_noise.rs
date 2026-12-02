@@ -151,4 +151,32 @@ mod tests {
             assert_eq!(bn.gain().to_bits(), exp.to_bits());
         }
     }
+
+    #[test]
+    fn test_brown_noise_seed_determinism_and_bounded_output() {
+        let mut a = BN::new(0x1234_5678_9ABC_DEF0);
+        let mut b = BN::new(0x1234_5678_9ABC_DEF0);
+        let mut c = BN::new(0x0FED_CBA9_8765_4321);
+        let mut max_boost = BN::new(0x1234_5678_9ABC_DEF0);
+        max_boost.set_gain(2.0);
+        let mut muted = BN::new(0x1234_5678_9ABC_DEF0);
+        muted.set_gain(0.0);
+
+        let (mut seen_pos, mut seen_neg, mut seen_diff) = (false, false, false);
+        for _ in 0..10_000 {
+            let va = a.next_sample();
+            let vb = b.next_sample();
+            let vc = c.next_sample();
+            let vd = max_boost.next_sample();
+            assert_eq!(va.to_bits(), vb.to_bits());
+            assert!(va.is_finite() && (-1.0..=1.0).contains(&va));
+            assert!(vc.is_finite() && (-1.0..=1.0).contains(&vc));
+            assert!(vd.is_finite() && (-1.0..=1.0).contains(&vd));
+            assert_eq!(muted.next_sample().to_bits(), 0);
+            seen_pos |= va > 0.0;
+            seen_neg |= va < 0.0;
+            seen_diff |= va != vc;
+        }
+        assert!(seen_pos && seen_neg && seen_diff);
+    }
 }
