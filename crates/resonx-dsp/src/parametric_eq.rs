@@ -190,3 +190,51 @@ impl Default for ParametricBand {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ParametricBand as PB;
+
+    type Case = (fn(&mut PB, f32), fn(&PB) -> f32, [f32; 4]);
+
+    #[test]
+    fn test_parametric_band_parameter_clamping_and_non_finite() {
+        let mut eq = PB::new(f32::NAN);
+        assert_eq!(eq, PB::default());
+        assert_eq!(
+            (eq.sample_rate_hz(), eq.freq_hz(), eq.q(), eq.gain_db()),
+            (44_100.0, 1_000.0, 1.0, 0.0)
+        );
+        assert_eq!(PB::new(0.0).sample_rate_hz(), 1.0);
+        assert_eq!(PB::new(f32::INFINITY).sample_rate_hz(), 384_000.0);
+        let cases: [Case; 4] = [
+            (
+                PB::set_sample_rate_hz,
+                PB::sample_rate_hz,
+                [1.0, 384_000.0, 44_100.0, 48_000.0],
+            ),
+            (
+                PB::set_freq_hz,
+                PB::freq_hz,
+                [20.0, 20_000.0, 1_000.0, 2_500.0],
+            ),
+            (PB::set_q, PB::q, [0.1, 20.0, 1.0, 4.5]),
+            (PB::set_gain_db, PB::gain_db, [-24.0, 24.0, 0.0, 6.0]),
+        ];
+        for (set, get, [lo, hi, def, mid]) in cases {
+            let z = if lo <= 0.0 { 0.0 } else { lo };
+            for (v, exp) in [
+                (lo - 10.0, lo),
+                (f32::NEG_INFINITY, lo),
+                (hi + 10.0, hi),
+                (f32::INFINITY, hi),
+                (f32::NAN, def),
+                (-0.0, z),
+                (mid, mid),
+            ] {
+                set(&mut eq, v);
+                assert_eq!(get(&eq).to_bits(), exp.to_bits());
+            }
+        }
+    }
+}
