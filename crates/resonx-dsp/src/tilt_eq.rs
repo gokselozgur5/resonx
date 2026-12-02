@@ -254,4 +254,40 @@ mod tests {
         let shifted_cut = tone_energy(&mut eq, 1000.0);
         assert!(shifted_boost > 1.0 && shifted_cut < 0.25);
     }
+
+    #[test]
+    fn test_tilt_eq_reset_block_parity_and_zero_input_silence() {
+        let mut eq = TiltEq::new(48_000.0);
+        eq.set_tilt_db(9.0);
+        eq.set_pivot_hz(1500.0);
+        for _ in 0..8 {
+            assert_eq!(eq.process_sample(0.0).to_bits(), 0);
+            assert_eq!(eq.process_sample(-0.0).to_bits(), 0);
+        }
+        let fresh = eq;
+        let mut block_eq = eq;
+        let mut block = [0.5, -0.3, 0.8, f32::NAN, f32::INFINITY, -f32::MAX, 0.25];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = eq.process_sample(*s);
+            assert!(s.is_finite());
+        }
+        block_eq.process_block(&mut block);
+        for (a, b) in block.iter().zip(expected.iter()) {
+            assert_eq!(a.to_bits(), b.to_bits());
+        }
+        assert_eq!(block_eq, eq);
+
+        eq.reset();
+        assert_eq!(eq, fresh);
+        let mut clean = fresh;
+        for sample in [0.4, -0.2, 0.1] {
+            assert_eq!(
+                eq.process_sample(sample).to_bits(),
+                clean.process_sample(sample).to_bits()
+            );
+        }
+        eq.set_tilt_db(0.0);
+        assert_eq!(eq.process_sample(0.42).to_bits(), 0.42_f32.to_bits());
+    }
 }
