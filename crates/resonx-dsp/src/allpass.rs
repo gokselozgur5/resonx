@@ -45,3 +45,16 @@ pub struct BiquadAllpass {
     z1: f32,
     z2: f32,
 }
+
+#[inline]
+fn compute_coeffs(sample_rate_hz: f32, freq_hz: f32, q: f32) -> (f32, f32, f32, f32, f32) {
+    let eff_freq = clamp_f32(freq_hz, 0.1, sample_rate_hz * 0.49);
+    let omega = TAU * eff_freq / sample_rate_hz;
+    let cos_w = fast_cos(omega);
+    let sin_w = fast_sin(omega).max(0.0);
+    let alpha = sin_w / (2.0 * q);
+    let inv_a0 = 1.0 / (1.0 + alpha);
+    let b0_a2 = (1.0 - alpha) * inv_a0;
+    let b1_a1 = (-2.0 * cos_w) * inv_a0;
+    (b0_a2, b1_a1, 1.0, b1_a1, b0_a2)
+}
