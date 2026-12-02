@@ -83,3 +83,46 @@ impl Default for DcBlocker {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::DcBlocker;
+
+    #[test]
+    fn test_dc_blocker_pole_clamping_and_non_finite() {
+        let mut blocker = DcBlocker::new();
+        assert_eq!(blocker, DcBlocker::default());
+        assert_eq!(blocker.pole(), 0.995);
+
+        for (input, expected) in [
+            (0.5, 0.90),
+            (f32::NEG_INFINITY, 0.90),
+            (1.0, 0.9995),
+            (f32::INFINITY, 0.9995),
+            (f32::NAN, 0.995),
+            (0.97, 0.97),
+        ] {
+            assert_eq!(DcBlocker::with_pole(input).pole(), expected);
+            blocker.set_pole(input);
+            assert_eq!(blocker.pole(), expected);
+        }
+    }
+
+    #[test]
+    fn test_dc_blocker_zero_input_and_non_finite_sample_safety() {
+        let mut blocker = DcBlocker::new();
+        for _ in 0..8 {
+            assert_eq!(blocker.process_sample(0.0).to_bits(), 0.0_f32.to_bits());
+            assert_eq!(blocker.process_sample(-0.0).to_bits(), 0.0_f32.to_bits());
+        }
+
+        assert_eq!(blocker.process_sample(0.4), 0.4);
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert!(blocker.process_sample(bad).is_finite());
+        }
+        assert!(blocker.process_sample(0.25).is_finite());
+        assert!(blocker.process_sample(f32::MAX).is_finite());
+        assert_eq!(blocker.process_sample(-f32::MAX), 0.0);
+        assert!(blocker.process_sample(0.1).is_finite());
+    }
+}
