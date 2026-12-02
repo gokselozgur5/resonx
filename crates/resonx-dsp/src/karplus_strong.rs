@@ -333,4 +333,43 @@ mod tests {
             assert!(abs_f32(q_buf[i] - 0.25 * f_buf[i]) < 1e-6);
         }
     }
+
+    fn norm_autocorr(buf: &[f32], lag: usize) -> f32 {
+        let len = buf.len() - lag;
+        let (mut num, mut e1, mut e2) = (0.0_f32, 0.0_f32, 0.0_f32);
+        for i in 0..len {
+            num += buf[i] * buf[i + lag];
+            e1 += buf[i] * buf[i];
+            e2 += buf[i + lag] * buf[i + lag];
+        }
+        if num <= 0.0 {
+            0.0
+        } else {
+            (num * num) / (e1 * e2 + 1e-12)
+        }
+    }
+
+    #[test]
+    fn test_karplus_strong_pitch_delay_period() {
+        let mut undamped = KS::<1024>::new(44_100.0);
+        undamped.set_damping(0.0);
+        undamped.trigger(441.0, 1.0);
+        let mut exact = [0.0; 400];
+        undamped.process_block(&mut exact);
+        for i in 0..300 {
+            assert!(abs_f32(exact[i + 100] - exact[i] * 0.992) < 1e-6);
+        }
+
+        for (freq, period, bad_lags) in [(441.0, 100, [95, 105]), (220.5, 200, [100, 205])] {
+            let mut ks = KS::<1024>::new(44_100.0);
+            ks.trigger(freq, 1.0);
+            let mut buf = [0.0; 1200];
+            ks.process_block(&mut buf);
+            let peak = norm_autocorr(&buf[300..], period);
+            assert!(peak > 0.95, "freq {freq}: peak corr {peak}");
+            for bad in bad_lags {
+                assert!(peak > norm_autocorr(&buf[300..], bad) + 0.2);
+            }
+        }
+    }
 }
