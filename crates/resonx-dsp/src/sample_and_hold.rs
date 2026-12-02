@@ -86,8 +86,9 @@ impl SampleAndHold {
     #[inline]
     fn clamp_countdown(&mut self) {
         let period = self.period_samples();
-        if self.samples_until_step > period {
-            self.samples_until_step = period;
+        let max_remaining = if period > 1.0 { period - 1.0 } else { 0.0 };
+        if self.samples_until_step > max_remaining {
+            self.samples_until_step = max_remaining;
         }
     }
 
@@ -139,6 +140,12 @@ impl SampleAndHold {
     }
 }
 
+impl Default for SampleAndHold {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ, DEFAULT_SEED)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{SampleAndHold as SH, DEFAULT_SEED};
@@ -183,11 +190,5 @@ mod tests {
         assert_eq!(sh.seed(), 99);
         sh.set_seed(0);
         assert_eq!(sh.seed(), DEFAULT_SEED);
-    }
-}
-
-impl Default for SampleAndHold {
-    fn default() -> Self {
-        Self::new(DEFAULT_SAMPLE_RATE_HZ, DEFAULT_SEED)
     }
 }
