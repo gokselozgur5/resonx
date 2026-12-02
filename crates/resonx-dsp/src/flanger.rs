@@ -36,6 +36,36 @@ impl<const N: usize> StereoFlanger<N> {
             mix: DEFAULT_MIX,
         }
     }
+
+    /// Returns the configured sample rate in Hertz.
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the LFO modulation rate in Hertz.
+    pub fn rate_hz(&self) -> f32 {
+        self.rate_hz
+    }
+
+    /// Returns the peak modulation excursion in samples.
+    pub fn depth_samples(&self) -> f32 {
+        self.depth_samples
+    }
+
+    /// Returns the center delay length in samples.
+    pub fn base_delay_samples(&self) -> f32 {
+        self.base_delay_samples
+    }
+
+    /// Returns the feedback resonance gain in `-0.95..=0.95`.
+    pub fn feedback(&self) -> f32 {
+        self.feedback
+    }
+
+    /// Returns the dry/wet mix ratio in `0.0..=1.0`.
+    pub fn mix(&self) -> f32 {
+        self.mix
+    }
 }
 
 impl<const N: usize> Default for StereoFlanger<N> {
