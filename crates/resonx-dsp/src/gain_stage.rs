@@ -59,3 +59,49 @@ pub struct GainStage {
     mute: bool,
     effective_gain: f32,
 }
+
+impl GainStage {
+    /// Creates a unity-gain stage (`gain_db = 0.0`, `invert_phase = false`, `mute = false`).
+    pub fn new() -> Self {
+        Self::with_gain_db(DEFAULT_GAIN_DB)
+    }
+
+    /// Creates a gain stage with `gain_db` clamped to `-60.0..=24.0` (`NaN` -> `0.0`).
+    pub fn with_gain_db(gain_db: f32) -> Self {
+        let clamped = sanitize_gain_db(gain_db);
+        let gain_linear = compute_gain_linear(clamped);
+        Self {
+            gain_db: clamped,
+            gain_linear,
+            invert_phase: false,
+            mute: false,
+            effective_gain: gain_linear,
+        }
+    }
+
+    /// Returns the trim gain in decibels (`-60.0..=24.0`).
+    pub fn gain_db(&self) -> f32 {
+        self.gain_db
+    }
+
+    /// Returns the linear amplitude multiplier corresponding to `gain_db`.
+    pub fn gain_linear(&self) -> f32 {
+        self.gain_linear
+    }
+
+    /// Returns `true` when polarity inversion (`-1.0` multiplier) is active.
+    pub fn is_phase_inverted(&self) -> bool {
+        self.invert_phase
+    }
+
+    /// Returns `true` when output muting is active.
+    pub fn is_muted(&self) -> bool {
+        self.mute
+    }
+}
+
+impl Default for GainStage {
+    fn default() -> Self {
+        Self::new()
+    }
+}
