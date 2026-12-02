@@ -323,4 +323,43 @@ mod tests {
             "notch={min_peak} peak={max_peak}"
         );
     }
+
+    #[test]
+    fn test_stereo_flanger_feedback_resonance() {
+        for (fb, exp8) in [(0.5, 0.5), (-0.5, -0.5)] {
+            let mut imp = StereoFlanger::<8>::new(1_000.0);
+            imp.set_depth_samples(0.0);
+            imp.set_base_delay_samples(4.0);
+            imp.set_feedback(fb);
+            imp.set_mix(1.0);
+            assert_eq!(imp.process_frame(1.0, -1.0), (0.0, 0.0));
+            let mut tap8 = (0.0, 0.0);
+            for frame in 1..=8 {
+                tap8 = imp.process_frame(0.0, 0.0);
+                if frame == 4 {
+                    assert!(abs_f32(tap8.0 - 1.0) < 1e-6 && abs_f32(tap8.1 + 1.0) < 1e-6);
+                }
+            }
+            assert!(abs_f32(tap8.0 - exp8) < 1e-6 && abs_f32(tap8.1 + exp8) < 1e-6);
+        }
+
+        let measure_peak = |fb: f32, cycles_per_sample: f32| -> f32 {
+            let mut fl = StereoFlanger::<8>::new(1_000.0);
+            fl.set_depth_samples(0.0);
+            fl.set_base_delay_samples(4.0);
+            fl.set_feedback(fb);
+            fl.set_mix(1.0);
+            let mut peak = 0.0_f32;
+            for i in 0..160 {
+                let (l, _) = fl.process_frame(fast_sin(i as f32 * TAU * cycles_per_sample), 0.0);
+                if i >= 120 {
+                    peak = peak.max(abs_f32(l));
+                }
+            }
+            peak
+        };
+        assert!(measure_peak(0.0, 0.25) <= 1.01);
+        assert!(measure_peak(0.85, 0.25) > 4.0);
+        assert!(measure_peak(-0.85, 0.25) < 0.65 && measure_peak(-0.85, 0.125) > 4.0);
+    }
 }
