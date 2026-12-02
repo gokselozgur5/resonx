@@ -229,7 +229,7 @@ impl Default for Phaser {
 #[cfg(test)]
 mod tests {
     use super::Phaser;
-    use crate::math::{fast_sin, TAU};
+    use crate::math::{abs_f32, fast_sin, TAU};
 
     fn tone_energy(p: &mut Phaser, freq_hz: f32, warmup: usize, measure: usize) -> f32 {
         let step = TAU * freq_hz / p.sample_rate_hz();
@@ -335,5 +335,27 @@ mod tests {
             }
         }
         assert!(min_e < 0.03 && max_e > min_e * 10.0);
+    }
+
+    #[test]
+    fn test_phaser_feedback_resonance() {
+        let mut p = Phaser::new(44_100.0);
+        p.set_min_freq_hz(1000.0);
+        p.set_max_freq_hz(1000.0);
+        p.set_mix(1.0);
+        p.set_feedback(0.0);
+        let flat_center = tone_energy(&mut p, 1000.0, 2000, 1024);
+        p.reset();
+        let flat_notch = tone_energy(&mut p, 414.2, 2000, 1024);
+        assert!(abs_f32(flat_center - 0.5) < 0.02 && abs_f32(flat_notch - 0.5) < 0.02);
+
+        p.set_feedback(0.85);
+        p.reset();
+        let pos_res = tone_energy(&mut p, 1000.0, 3000, 1024);
+        p.set_feedback(-0.85);
+        p.reset();
+        let neg_res = tone_energy(&mut p, 414.2, 3000, 1024);
+        assert!(pos_res.is_finite() && neg_res.is_finite());
+        assert!(pos_res > flat_center * 15.0 && neg_res > flat_notch * 15.0);
     }
 }
