@@ -358,4 +358,51 @@ mod tests {
         assert!(pos_res.is_finite() && neg_res.is_finite());
         assert!(pos_res > flat_center * 15.0 && neg_res > flat_notch * 15.0);
     }
+
+    #[test]
+    fn test_phaser_reset_block_parity_and_zero_input_silence() {
+        let mut p = Phaser::new(48_000.0);
+        for _ in 0..8 {
+            assert_eq!(p.process_sample(0.0).to_bits(), 0.0_f32.to_bits());
+            assert_eq!(p.process_sample(-0.0).to_bits(), 0.0_f32.to_bits());
+        }
+        p.set_rate_hz(3.2);
+        p.set_min_freq_hz(2500.0);
+        p.set_max_freq_hz(800.0);
+        p.set_feedback(0.65);
+        p.set_mix(0.75);
+        p.reset();
+        let fresh = p;
+        let mut block_p = p;
+
+        let mut block = [
+            0.5,
+            -0.3,
+            0.8,
+            f32::NAN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            0.25,
+        ];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = p.process_sample(*s);
+            assert!(s.is_finite());
+        }
+        block_p.process_block(&mut block);
+        for (a, b) in block.iter().zip(expected.iter()) {
+            assert_eq!(a.to_bits(), b.to_bits());
+        }
+        p.reset();
+        assert_eq!(p, fresh);
+        let mut clean = fresh;
+        for sample in [0.4, -0.2, 0.1] {
+            assert_eq!(
+                p.process_sample(sample).to_bits(),
+                clean.process_sample(sample).to_bits()
+            );
+        }
+        p.set_mix(0.0);
+        assert_eq!(p.process_sample(0.37).to_bits(), 0.37_f32.to_bits());
+    }
 }
