@@ -1,6 +1,6 @@
 //! Zero-allocation no_std bitcrusher with bit-depth and sample-rate reduction.
 
-use crate::math::{clamp_f32, fast_exp2};
+use crate::math::{abs_f32, clamp_f32, fast_exp2, FloatExt};
 
 const MIN_BITS: f32 = 1.0;
 const MAX_BITS: f32 = 16.0;
@@ -13,6 +13,22 @@ fn sanitize_f32(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     clamp_f32(if value.is_nan() { fallback } else { value }, min, max)
 }
 
+#[inline]
+fn quantize_sample(sample: f32, quant_scale: f32) -> f32 {
+    let scaled = sample * quant_scale;
+    if !scaled.is_finite() {
+        return sample;
+    }
+    let rounded = if abs_f32(scaled) >= 8_388_608.0 {
+        scaled
+    } else if scaled >= 0.0 {
+        (scaled + 0.5).floor_approx()
+    } else {
+        -((-scaled + 0.5).floor_approx())
+    };
+    rounded / quant_scale
+}
+
 /// Zero-allocation lo-fi bitcrusher with bit quantization and sample-and-hold.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BitCrusher {
@@ -20,6 +36,8 @@ pub struct BitCrusher {
     downsample: u32,
     mix: f32,
     quant_scale: f32,
+    held_sample: f32,
+    hold_counter: u32,
 }
 
 impl BitCrusher {
@@ -36,6 +54,8 @@ impl BitCrusher {
             downsample: downsample.clamp(MIN_DOWNSAMPLE, MAX_DOWNSAMPLE),
             mix: sanitize_f32(mix, 0.0, 1.0, 1.0),
             quant_scale: fast_exp2(clamped_bits - 1.0),
+            held_sample: 0.0,
+            hold_counter: 0,
         }
     }
 
@@ -63,11 +83,31 @@ impl BitCrusher {
     /// Sets sample-and-hold downsampling factor clamped to `1..=64`.
     pub fn set_downsample(&mut self, downsample: u32) {
         self.downsample = downsample.clamp(MIN_DOWNSAMPLE, MAX_DOWNSAMPLE);
+        if self.hold_counter >= self.downsample {
+            self.hold_counter = 0;
+        }
     }
 
     /// Sets dry/wet mix ratio clamped to `0.0..=1.0`, defaulting to `1.0` on `NaN`.
     pub fn set_mix(&mut self, mix: f32) {
         self.mix = sanitize_f32(mix, 0.0, 1.0, 1.0);
+    }
+
+    /// Processes a single mono audio sample without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = if input.is_finite() { input } else { 0.0 };
+        if self.hold_counter == 0 {
+            self.held_sample = x;
+        }
+        self.hold_counter = (self.hold_counter + 1) % self.downsample;
+        let wet = quantize_sample(self.held_sample, self.quant_scale);
+        let out = x * (1.0 - self.mix) + wet * self.mix;
+        if out == 0.0 {
+            0.0
+        } else {
+            out
+        }
     }
 }
 
