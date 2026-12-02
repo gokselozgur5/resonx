@@ -21,8 +21,16 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     }
 }
 
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() {
+        sample
+    } else {
+        0.0
+    }
+}
+
 /// Fixed-capacity zero-allocation stereo delay line with ping-pong and damping.
-#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq)]
 pub struct StereoDelay<const N: usize> {
     left_buf: [f32; N],
@@ -111,6 +119,43 @@ impl<const N: usize> StereoDelay<N> {
         self.write_idx = 0;
         self.lp_left = 0.0;
         self.lp_right = 0.0;
+    }
+
+    /// Processes one stereo frame through the delay line, cross-feed, and damping.
+    #[inline]
+    pub fn process_frame(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let in_l = sanitize_sample(left);
+        let in_r = sanitize_sample(right);
+        if N == 0 {
+            let dry = 1.0 - self.mix;
+            return (in_l * dry, in_r * dry);
+        }
+
+        let read_idx = if self.write_idx >= self.delay_samples {
+            self.write_idx - self.delay_samples
+        } else {
+            N - (self.delay_samples - self.write_idx)
+        };
+        let delayed_l = self.left_buf[read_idx];
+        let delayed_r = self.right_buf[read_idx];
+
+        let keep = 1.0 - self.damping;
+        self.lp_left = delayed_l * keep + self.lp_left * self.damping;
+        self.lp_right = delayed_r * keep + self.lp_right * self.damping;
+
+        let straight = 1.0 - self.cross_feed;
+        let fb_l = (self.lp_left * straight + self.lp_right * self.cross_feed) * self.feedback;
+        let fb_r = (self.lp_right * straight + self.lp_left * self.cross_feed) * self.feedback;
+
+        self.left_buf[self.write_idx] = sanitize_sample(in_l + fb_l);
+        self.right_buf[self.write_idx] = sanitize_sample(in_r + fb_r);
+        self.write_idx = (self.write_idx + 1) % N;
+
+        let dry = 1.0 - self.mix;
+        (
+            in_l * dry + delayed_l * self.mix,
+            in_r * dry + delayed_r * self.mix,
+        )
     }
 }
 
