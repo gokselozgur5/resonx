@@ -289,4 +289,34 @@ mod tests {
             assert_eq!(delay.process_frame(0.0, -0.0), (0.0, 0.0));
         }
     }
+
+    #[test]
+    fn test_stereo_delay_reset_and_block_parity() {
+        let mut frame_delay = StereoDelay::<8>::new();
+        frame_delay.set_delay_samples(2);
+        frame_delay.set_feedback(0.6);
+        frame_delay.set_cross_feed(0.5);
+        frame_delay.set_mix(0.75);
+        let mut block_delay = frame_delay.clone();
+
+        let mut left = [1.0, 0.0, f32::NAN, -0.5, 0.0, f32::INFINITY];
+        let mut right = [0.0, -0.5, 0.25, 0.0];
+        let mut expected_l = left;
+        let mut expected_r = right;
+        for (l, r) in expected_l.iter_mut().zip(expected_r.iter_mut()) {
+            (*l, *r) = frame_delay.process_frame(*l, *r);
+        }
+
+        block_delay.process_block(&mut left, &mut right);
+        assert_eq!(&left[..4], &expected_l[..4]);
+        assert_eq!(right, expected_r);
+        assert!(left[..4].iter().chain(right.iter()).all(|s| s.is_finite()));
+        assert_eq!(left[4], 0.0);
+        assert_eq!(left[5], f32::INFINITY);
+
+        block_delay.reset();
+        for _ in 0..8 {
+            assert_eq!(block_delay.process_frame(0.0, 0.0), (0.0, 0.0));
+        }
+    }
 }
