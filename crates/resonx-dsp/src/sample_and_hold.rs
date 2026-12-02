@@ -200,7 +200,8 @@ mod tests {
         sh.set_rate_hz(100.0);
         let mut buf = [0.0; 30];
         sh.fill_block(&mut buf);
-        for chunk in buf.chunks_exact(10) {
+        for step in 0..3 {
+            let chunk = &buf[step * 10..(step + 1) * 10];
             assert!(chunk.iter().all(|&x| x == chunk[0]));
         }
         assert_ne!(buf[0], buf[10]);
