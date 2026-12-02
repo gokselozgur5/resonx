@@ -53,4 +53,25 @@ impl TiltEq {
             z1: 0.0,
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the tilt shelf gain in decibels (`-12.0..=12.0`).
+    pub fn tilt_db(&self) -> f32 {
+        self.tilt_db
+    }
+
+    /// Returns the tilt pivot frequency in Hertz (`200.0..=5000.0`).
+    pub fn pivot_hz(&self) -> f32 {
+        self.pivot_hz
+    }
+}
+
+impl Default for TiltEq {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
 }
