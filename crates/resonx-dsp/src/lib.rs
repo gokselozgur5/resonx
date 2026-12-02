@@ -15,6 +15,7 @@ pub mod limiter;
 pub mod math;
 pub mod osc;
 pub mod reverb;
+pub mod ring_mod;
 pub mod synth;
 
 pub use bitcrusher::BitCrusher;
@@ -26,3 +27,4 @@ pub use flanger::StereoFlanger;
 pub use gate::NoiseGate;
 pub use limiter::SoftLimiter;
 pub use reverb::StereoReverb;
+pub use ring_mod::RingModulator;
