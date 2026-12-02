@@ -170,4 +170,42 @@ mod tests {
         }
         assert_eq!(limiter.process_sample(f32::NAN), 0.0);
     }
+
+    #[test]
+    fn test_soft_limiter_dry_wet_mix_and_drive() {
+        let mut limiter = SoftLimiter::new();
+        limiter.set_drive(4.0);
+        limiter.set_ceiling(0.8);
+
+        limiter.set_mix(0.0);
+        let dry = limiter.process_sample(0.3);
+        assert!((dry - 0.3).abs() < 1e-6);
+
+        limiter.set_mix(1.0);
+        let wet = limiter.process_sample(0.3);
+        assert!(wet > dry && wet <= 0.8);
+
+        limiter.set_mix(0.5);
+        let blended = limiter.process_sample(0.3);
+        let expected = 0.5 * dry + 0.5 * wet;
+        assert!((blended - expected).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_soft_limiter_process_block_matches_sample_processing() {
+        let mut limiter = SoftLimiter::new();
+        limiter.set_drive(3.0);
+        limiter.set_ceiling(0.6);
+        limiter.set_mix(0.75);
+
+        let input = [0.0, 0.2, -0.2, 2.5, -2.5, f32::NAN];
+        let mut block = input;
+        limiter.process_block(&mut block);
+
+        for (i, &sample) in input.iter().enumerate() {
+            let expected = limiter.process_sample(sample);
+            assert_eq!(block[i], expected);
+            assert!(block[i].is_finite() && (-0.6..=0.6).contains(&block[i]));
+        }
+    }
 }
