@@ -1,6 +1,7 @@
 //! Deterministic zero-allocation polyphonic DSP engine.
 #![cfg_attr(not(feature = "std"), no_std)]
 
+pub mod chorus;
 pub mod delay;
 pub mod envelope;
 pub mod filter;
@@ -10,5 +11,6 @@ pub mod math;
 pub mod osc;
 pub mod synth;
 
+pub use chorus::StereoChorus;
 pub use delay::StereoDelay;
 pub use limiter::SoftLimiter;
