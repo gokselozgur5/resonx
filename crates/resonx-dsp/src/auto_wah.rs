@@ -251,3 +251,50 @@ impl Default for AutoWah {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::AutoWah;
+
+    fn check_param(
+        aw: &mut AutoWah,
+        set: fn(&mut AutoWah, f32),
+        get: fn(&AutoWah) -> f32,
+        bounds: [f32; 4],
+    ) {
+        let [lo, hi, def, mid] = bounds;
+        let zero_exp = if lo <= 0.0 { 0.0 } else { lo };
+        for (v, exp) in [
+            (lo - 10.0, lo),
+            (f32::NEG_INFINITY, lo),
+            (hi + 10.0, hi),
+            (f32::INFINITY, hi),
+            (f32::NAN, def),
+            (-0.0, zero_exp),
+            (mid, mid),
+        ] {
+            set(aw, v);
+            assert_eq!(get(aw).to_bits(), exp.to_bits());
+        }
+    }
+
+    #[test]
+    fn test_auto_wah_defaults_and_freq_clamping() {
+        let mut aw = AutoWah::new(f32::NAN);
+        assert_eq!(aw, AutoWah::default());
+        assert_eq!(
+            (aw.sample_rate_hz(), aw.min_freq_hz(), aw.max_freq_hz()),
+            (44_100.0, 300.0, 3_000.0)
+        );
+        assert_eq!((aw.q(), aw.sensitivity(), aw.mix()), (3.5, 1.5, 1.0));
+        assert_eq!((aw.cutoff_hz(), aw.envelope()), (300.0, 0.0));
+        assert_eq!(AutoWah::new(0.0).sample_rate_hz(), 1.0);
+        assert_eq!(AutoWah::new(f32::INFINITY).sample_rate_hz(), 384_000.0);
+        check_param(
+            &mut aw,
+            AutoWah::set_sample_rate_hz,
+            AutoWah::sample_rate_hz,
+            [1.0, 384_000.0, 44_100.0, 48_000.0],
+        );
+    }
+}
