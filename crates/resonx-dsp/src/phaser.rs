@@ -225,3 +225,68 @@ impl Default for Phaser {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Phaser;
+
+    type ParamCase = (fn(&mut Phaser, f32), fn(&Phaser) -> f32, [f32; 4]);
+
+    #[test]
+    fn test_phaser_parameter_clamping_and_non_finite() {
+        let mut p = Phaser::new(f32::NAN);
+        assert_eq!(p, Phaser::default());
+        assert_eq!(
+            (
+                p.sample_rate_hz(),
+                p.rate_hz(),
+                p.min_freq_hz(),
+                p.max_freq_hz(),
+                p.feedback(),
+                p.mix()
+            ),
+            (44_100.0, 0.6, 300.0, 3000.0, 0.4, 0.5)
+        );
+        assert_eq!(Phaser::new(-5.0).sample_rate_hz(), 1.0);
+        assert_eq!(Phaser::new(f32::INFINITY).sample_rate_hz(), 384_000.0);
+        let cases: [ParamCase; 6] = [
+            (
+                Phaser::set_sample_rate_hz,
+                Phaser::sample_rate_hz,
+                [1.0, 384_000.0, 44_100.0, 48_000.0],
+            ),
+            (Phaser::set_rate_hz, Phaser::rate_hz, [0.05, 10.0, 0.6, 2.5]),
+            (
+                Phaser::set_min_freq_hz,
+                Phaser::min_freq_hz,
+                [100.0, 4000.0, 300.0, 450.0],
+            ),
+            (
+                Phaser::set_max_freq_hz,
+                Phaser::max_freq_hz,
+                [200.0, 12_000.0, 3000.0, 5000.0],
+            ),
+            (
+                Phaser::set_feedback,
+                Phaser::feedback,
+                [-0.9, 0.9, 0.4, -0.5],
+            ),
+            (Phaser::set_mix, Phaser::mix, [0.0, 1.0, 0.5, 0.75]),
+        ];
+        for (set, get, [lo, hi, def, mid]) in cases {
+            let zero_exp = if lo <= 0.0 { 0.0 } else { lo };
+            for (v, exp) in [
+                (lo - 10.0, lo),
+                (f32::NEG_INFINITY, lo),
+                (hi + 10.0, hi),
+                (f32::INFINITY, hi),
+                (f32::NAN, def),
+                (-0.0, zero_exp),
+                (mid, mid),
+            ] {
+                set(&mut p, v);
+                assert_eq!(get(&p).to_bits(), exp.to_bits());
+            }
+        }
+    }
+}
