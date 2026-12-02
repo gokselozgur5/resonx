@@ -1,6 +1,6 @@
 //! Zero-allocation no_std 4th-order Linkwitz-Riley (LR4) 2-band crossover.
 
-use crate::math::{clamp_f32, fast_cos, fast_sin, PI};
+use crate::math::{abs_f32, clamp_f32, fast_cos, fast_sin, PI};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -20,6 +20,15 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     }
 }
 
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && abs_f32(sample) >= 1e-30 {
+        sample
+    } else {
+        0.0
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct SvfStage {
     ic1eq: f32,
@@ -31,6 +40,16 @@ impl SvfStage {
     fn reset(&mut self) {
         self.ic1eq = 0.0;
         self.ic2eq = 0.0;
+    }
+
+    #[inline]
+    fn step(&mut self, input: f32, a1: f32, a2: f32, a3: f32) -> (f32, f32) {
+        let v3 = sanitize_sample(input - self.ic2eq);
+        let v1 = sanitize_sample(a1 * self.ic1eq + a2 * v3);
+        let v2 = sanitize_sample(self.ic2eq + a2 * self.ic1eq + a3 * v3);
+        self.ic1eq = sanitize_sample(2.0 * v1 - self.ic1eq);
+        self.ic2eq = sanitize_sample(2.0 * v2 - self.ic2eq);
+        (v2, sanitize_sample(input - BUTTERWORTH_K * v1 - v2))
     }
 }
 
@@ -117,6 +136,27 @@ impl Crossover2Band {
     pub fn set_cutoff_hz(&mut self, cutoff_hz: f32) {
         self.cutoff_hz = sanitize_param(cutoff_hz, MIN_CUTOFF_HZ, MAX_CUTOFF_HZ, DEFAULT_CUTOFF_HZ);
         self.update_coeffs();
+    }
+
+    /// Splits a mono sample into phase-coherent `(low, high)` bands without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> (f32, f32) {
+        let x = sanitize_sample(input);
+        let (lp1, hp1) = self.stage_in.step(x, self.a1, self.a2, self.a3);
+        let (low, _) = self.stage_lp.step(lp1, self.a1, self.a2, self.a3);
+        let (_, high) = self.stage_hp.step(hp1, self.a1, self.a2, self.a3);
+        (low, high)
+    }
+
+    /// Processes `input` into `low_out` and `high_out` slices up to their shortest length.
+    pub fn process_block(&mut self, input: &[f32], low_out: &mut [f32], high_out: &mut [f32]) {
+        for ((&x, low), high) in input
+            .iter()
+            .zip(low_out.iter_mut())
+            .zip(high_out.iter_mut())
+        {
+            (*low, *high) = self.process_sample(x);
+        }
     }
 }
 
