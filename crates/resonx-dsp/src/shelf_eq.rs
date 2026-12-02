@@ -237,3 +237,52 @@ impl Default for ShelfFilter {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{ShelfFilter as SF, ShelfMode};
+
+    type Case = (fn(&mut SF, f32), fn(&SF) -> f32, [f32; 4]);
+
+    #[test]
+    fn test_shelf_filter_parameter_clamping_and_non_finite() {
+        let mut eq = SF::new(f32::NAN);
+        assert_eq!((eq, eq.mode()), (SF::default(), ShelfMode::default()));
+        assert_eq!(
+            (eq.sample_rate_hz(), eq.freq_hz(), eq.slope(), eq.gain_db()),
+            (44_100.0, 1_000.0, 1.0, 0.0)
+        );
+        assert_eq!(SF::new(0.0).sample_rate_hz(), 1.0);
+        assert_eq!(SF::new(f32::INFINITY).sample_rate_hz(), 384_000.0);
+        eq.set_mode(ShelfMode::High);
+        assert_eq!(eq.mode(), ShelfMode::High);
+        let cases: [Case; 4] = [
+            (
+                SF::set_sample_rate_hz,
+                SF::sample_rate_hz,
+                [1.0, 384_000.0, 44_100.0, 48_000.0],
+            ),
+            (
+                SF::set_freq_hz,
+                SF::freq_hz,
+                [20.0, 20_000.0, 1_000.0, 250.0],
+            ),
+            (SF::set_slope, SF::slope, [0.1, 1.0, 1.0, 0.5]),
+            (SF::set_gain_db, SF::gain_db, [-24.0, 24.0, 0.0, 6.0]),
+        ];
+        for (set, get, [lo, hi, def, mid]) in cases {
+            for (v, exp) in [
+                (lo - 10.0, lo),
+                (f32::NEG_INFINITY, lo),
+                (hi + 10.0, hi),
+                (f32::INFINITY, hi),
+                (f32::NAN, def),
+                (-0.0, if lo <= 0.0 { 0.0 } else { lo }),
+                (mid, mid),
+            ] {
+                set(&mut eq, v);
+                assert_eq!(get(&eq).to_bits(), exp.to_bits());
+            }
+        }
+    }
+}
