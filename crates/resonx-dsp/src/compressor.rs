@@ -254,4 +254,37 @@ mod tests {
         }
         assert!((boosted_out - out * 1.995).abs() < 0.02);
     }
+
+    #[test]
+    fn test_compressor_attack_and_release_envelope() {
+        let mut fast_atk = C::new(1_000.0);
+        fast_atk.set_threshold_db(-20.0);
+        fast_atk.set_attack_ms(1.0);
+        let mut slow_atk = fast_atk;
+        slow_atk.set_attack_ms(50.0);
+        for _ in 0..5 {
+            fast_atk.process_sample(0.5);
+            slow_atk.process_sample(0.5);
+        }
+        assert!(fast_atk.gain_reduction_db() > slow_atk.gain_reduction_db());
+        assert!(slow_atk.gain_reduction_db() > 0.0);
+
+        let mut fast_rel = C::new(1_000.0);
+        fast_rel.set_threshold_db(-20.0);
+        fast_rel.set_attack_ms(0.1);
+        fast_rel.set_release_ms(5.0);
+        let mut slow_rel = fast_rel;
+        slow_rel.set_release_ms(200.0);
+        for _ in 0..50 {
+            fast_rel.process_sample(0.5);
+            slow_rel.process_sample(0.5);
+        }
+        let peak_gr = fast_rel.gain_reduction_db();
+        for _ in 0..10 {
+            fast_rel.process_sample(0.0);
+            slow_rel.process_sample(0.0);
+        }
+        assert!(fast_rel.gain_reduction_db() < slow_rel.gain_reduction_db());
+        assert!(slow_rel.gain_reduction_db() < peak_gr);
+    }
 }
