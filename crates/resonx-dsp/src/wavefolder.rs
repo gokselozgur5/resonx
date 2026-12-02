@@ -220,4 +220,44 @@ mod tests {
         assert!(abs_f32(h2_sym) < 0.05);
         assert!(abs_f32(h2_asym) > 2.0);
     }
+
+    #[test]
+    fn test_wavefolder_dry_wet_mix() {
+        let dry = Wavefolder::with_params(4.0, 0.25, 0.0);
+        let wet = Wavefolder::with_params(4.0, 0.25, 1.0);
+        let blend = Wavefolder::with_params(4.0, 0.25, 0.5);
+        for x in [-0.65, -0.2, 0.3, 0.7] {
+            let d = dry.process_sample(x);
+            let w = wet.process_sample(x);
+            assert!(abs_f32(d - x) < 1e-6);
+            assert!((-1.0..=1.0).contains(&w));
+            assert!(abs_f32(blend.process_sample(x) - 0.5 * (d + w)) < 1e-6);
+        }
+    }
+
+    #[test]
+    fn test_wavefolder_zero_input_silence_and_block_parity() {
+        let wf = Wavefolder::with_params(8.0, 0.4, 1.0);
+        assert_eq!(wf.process_sample(0.0).to_bits(), 0.0_f32.to_bits());
+        assert_eq!(wf.process_sample(-0.0).to_bits(), 0.0_f32.to_bits());
+        for bad in [
+            f32::NAN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::MAX,
+            -f32::MAX,
+        ] {
+            let out = wf.process_sample(bad);
+            assert!(out.is_finite() && (-1.0..=1.0).contains(&out));
+        }
+
+        let mix_wf = Wavefolder::with_params(3.5, -0.3, 0.75);
+        let mut block = [0.0, -0.0, 0.35, -0.75, 1.2, f32::NAN, f32::INFINITY];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = mix_wf.process_sample(*s);
+        }
+        mix_wf.process_block(&mut block);
+        assert_eq!(block, expected);
+    }
 }
