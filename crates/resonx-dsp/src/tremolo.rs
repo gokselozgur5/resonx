@@ -1,6 +1,6 @@
 //! Zero-allocation no_std stereo LFO amplitude tremolo effect.
 
-use crate::math::clamp_f32;
+use crate::math::{clamp_f32, fast_sin, FloatExt, TAU};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const DEFAULT_RATE_HZ: f32 = 4.0;
@@ -13,6 +13,30 @@ const MAX_STEREO_PHASE_DEG: f32 = 360.0;
 #[inline]
 fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     clamp_f32(if value.is_nan() { fallback } else { value }, min, max)
+}
+
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && sample != 0.0 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn normalize_zero(sample: f32) -> f32 {
+    if sample == 0.0 {
+        0.0
+    } else {
+        sample
+    }
+}
+
+#[inline]
+fn tremolo_gain(phase: f32, depth: f32) -> f32 {
+    let lfo = 0.5 * (1.0 + fast_sin(phase * TAU));
+    clamp_f32(1.0 - depth * (1.0 - lfo), 0.0, 1.0)
 }
 
 /// Zero-allocation stereo amplitude tremolo modulated by a phase-offset sine LFO.
@@ -89,6 +113,23 @@ impl StereoTremolo {
             DEFAULT_STEREO_PHASE_DEG,
         );
         self.stereo_phase_offset = self.stereo_phase_deg / MAX_STEREO_PHASE_DEG;
+    }
+
+    /// Processes a single stereo frame using LFO amplitude modulation without allocating.
+    #[inline]
+    pub fn process_frame(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let (in_l, in_r) = (sanitize_sample(left), sanitize_sample(right));
+        let mut phase_r = self.lfo_phase + self.stereo_phase_offset;
+        if phase_r >= 1.0 {
+            phase_r -= phase_r.floor_approx();
+        }
+        let gain_l = tremolo_gain(self.lfo_phase, self.depth);
+        let gain_r = tremolo_gain(phase_r, self.depth);
+        self.lfo_phase += self.phase_inc;
+        if self.lfo_phase >= 1.0 {
+            self.lfo_phase -= self.lfo_phase.floor_approx();
+        }
+        (normalize_zero(in_l * gain_l), normalize_zero(in_r * gain_r))
     }
 }
 
