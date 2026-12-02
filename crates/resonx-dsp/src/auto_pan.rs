@@ -275,4 +275,40 @@ mod tests {
         }
         assert!(max_r > max_l);
     }
+
+    #[test]
+    fn test_auto_pan_reset_silence_and_block_parity() {
+        let mut p = AutoPan::new(16.0);
+        p.set_rate_hz(4.0);
+        p.set_depth(0.8);
+        p.set_center_pan(-0.2);
+        let mut fresh = p;
+        for _ in 0..8 {
+            let (l, r) = p.process_frame(0.0, -0.0);
+            assert_eq!((l.to_bits(), r.to_bits()), (0_u32, 0_u32));
+        }
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX] {
+            let (l, r) = p.process_frame(bad, -bad);
+            assert!(l.is_finite() && r.is_finite());
+        }
+        p.reset();
+        assert_eq!(p, fresh);
+        assert_eq!(p.process_frame(0.5, -0.25), fresh.process_frame(0.5, -0.25));
+
+        p.reset();
+        let mut b = p;
+        let mut left = [0.0, 0.45, -0.8, f32::NAN, f32::INFINITY, 0.25];
+        let mut right = [-0.0, -0.35, 0.6, f32::NEG_INFINITY, f32::MAX, -0.75];
+        let (mut exp_l, mut exp_r) = (left, right);
+        for (l, r) in exp_l.iter_mut().zip(exp_r.iter_mut()) {
+            (*l, *r) = p.process_frame(*l, *r);
+        }
+        b.process_block(&mut left, &mut right);
+        assert_eq!((left, right, b), (exp_l, exp_r, p));
+
+        let mut short_r = [0.5];
+        let mut tail_l = [0.5, 0.9];
+        b.process_block(&mut tail_l, &mut short_r);
+        assert_eq!(tail_l[1], 0.9);
+    }
 }
