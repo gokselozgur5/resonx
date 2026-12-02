@@ -276,4 +276,40 @@ mod tests {
         let (high_in, _, high_dot) = probe_tone(&mut ap, 18_000.0);
         assert!(low_dot / low_in > 0.95 && high_dot / high_in > 0.85);
     }
+
+    #[test]
+    fn test_biquad_allpass_reset_block_parity_and_zero_input_silence() {
+        let mut ap = AP::new(48_000.0);
+        ap.set_freq_hz(2_500.0);
+        ap.set_q(3.0);
+        let fresh = ap;
+        for z in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(ap.process_sample(z).to_bits(), 0);
+        }
+        assert_eq!(ap, fresh);
+
+        let mut block_ap = ap;
+        let mut block = [0.5, -0.3, 0.8, f32::NAN, f32::INFINITY, -f32::MAX, 0.25];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = ap.process_sample(*s);
+            assert!(s.is_finite());
+        }
+        block_ap.process_block(&mut block);
+        assert!(block
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert_eq!(block_ap, ap);
+
+        ap.reset();
+        assert_eq!(ap, fresh);
+        let mut clean = fresh;
+        for sample in [0.4, -0.2, 0.1] {
+            assert_eq!(
+                ap.process_sample(sample).to_bits(),
+                clean.process_sample(sample).to_bits()
+            );
+        }
+    }
 }
