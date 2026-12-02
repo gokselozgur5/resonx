@@ -97,6 +97,41 @@ impl BiquadAllpass {
     pub fn q(&self) -> f32 {
         self.q
     }
+
+    #[inline]
+    fn update_coeffs(&mut self) {
+        (self.b0, self.b1, self.b2, self.a1, self.a2) =
+            compute_coeffs(self.sample_rate_hz, self.freq_hz, self.q);
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        self.update_coeffs();
+    }
+
+    /// Sets center frequency clamped to `20.0..=20000.0` Hz, defaulting on `NaN`.
+    pub fn set_freq_hz(&mut self, freq_hz: f32) {
+        self.freq_hz = sanitize_param(freq_hz, MIN_FREQ_HZ, MAX_FREQ_HZ, DEFAULT_FREQ_HZ);
+        self.update_coeffs();
+    }
+
+    /// Sets quality factor clamped to `0.1..=20.0`, defaulting on `NaN`.
+    pub fn set_q(&mut self, q: f32) {
+        self.q = sanitize_param(q, MIN_Q, MAX_Q, DEFAULT_Q);
+        self.update_coeffs();
+    }
+
+    /// Resets the internal biquad delay state without altering parameters.
+    pub fn reset(&mut self) {
+        self.z1 = 0.0;
+        self.z2 = 0.0;
+    }
 }
 
 impl Default for BiquadAllpass {
