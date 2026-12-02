@@ -41,4 +41,30 @@ impl EnvelopeFollower {
             release_coeff: time_coeff(DEFAULT_RELEASE_MS, sr),
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the attack time constant in milliseconds (`0.05..=500.0`).
+    pub fn attack_ms(&self) -> f32 {
+        self.attack_ms
+    }
+
+    /// Returns the release time constant in milliseconds (`1.0..=2000.0`).
+    pub fn release_ms(&self) -> f32 {
+        self.release_ms
+    }
+
+    /// Returns the current tracked envelope amplitude level.
+    pub fn level(&self) -> f32 {
+        self.level
+    }
+}
+
+impl Default for EnvelopeFollower {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
 }
