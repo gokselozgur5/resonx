@@ -227,4 +227,31 @@ mod tests {
         check(&mut g, G::set_hold_ms, G::hold_ms, 0.0, 1000.0, 50.0);
         check(&mut g, G::set_release_ms, G::release_ms, 5.0, 2000.0, 100.0);
     }
+
+    #[test]
+    fn test_noise_gate_silence_gating_and_passthrough() {
+        let mut gate = G::new(44_100.0);
+        gate.set_threshold_db(-20.0);
+        gate.set_attack_ms(0.1);
+
+        for s in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(gate.process_sample(s), 0.0);
+            assert!(!gate.is_open());
+            assert_eq!(gate.gain(), 0.0);
+        }
+
+        for s in [0.05, -0.05, 0.01, -0.01] {
+            assert_eq!(gate.process_sample(s), 0.0);
+            assert!(!gate.is_open());
+            assert_eq!(gate.gain(), 0.0);
+        }
+
+        for _ in 0..256 {
+            let _ = gate.process_sample(0.5);
+        }
+        assert!(gate.is_open());
+        assert_eq!(gate.gain(), 1.0);
+        assert_eq!(gate.process_sample(0.5), 0.5);
+        assert_eq!(gate.process_sample(-0.5), -0.5);
+    }
 }
