@@ -109,3 +109,37 @@ impl Default for SoftLimiter {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_soft_limiter_parameter_clamping_and_non_finite() {
+        let mut limiter = SoftLimiter::default();
+        limiter.set_drive(0.0);
+        assert_eq!(limiter.drive(), 0.1);
+        limiter.set_drive(99.0);
+        assert_eq!(limiter.drive(), 20.0);
+        limiter.set_drive(f32::NAN);
+        assert_eq!(limiter.drive(), 1.0);
+        limiter.set_drive(f32::INFINITY);
+        assert_eq!(limiter.drive(), 20.0);
+        limiter.set_drive(f32::NEG_INFINITY);
+        assert_eq!(limiter.drive(), 0.1);
+
+        limiter.set_ceiling(-2.0);
+        assert_eq!(limiter.ceiling(), 0.01);
+        limiter.set_ceiling(2.5);
+        assert_eq!(limiter.ceiling(), 1.0);
+        limiter.set_ceiling(f32::NAN);
+        assert_eq!(limiter.ceiling(), 1.0);
+
+        limiter.set_mix(-0.5);
+        assert_eq!(limiter.mix(), 0.0);
+        limiter.set_mix(1.5);
+        assert_eq!(limiter.mix(), 1.0);
+        limiter.set_mix(f32::NAN);
+        assert_eq!(limiter.mix(), 1.0);
+    }
+}
