@@ -190,4 +190,32 @@ mod tests {
             }
         }
     }
+
+    fn render_burst(attack: f32, sustain: f32) -> [f32; 2_880] {
+        let mut ts = TS::new(48_000.0);
+        ts.set_attack(attack);
+        ts.set_sustain(sustain);
+        let mut out = [0.0_f32; 2_880];
+        for (i, sample) in out.iter_mut().enumerate() {
+            let amp = if i < 480 { 0.5 } else { 0.12 };
+            let x = amp * fast_sin(TAU * 220.0 * (i as f32) / 48_000.0);
+            *sample = ts.process_sample(x);
+        }
+        out
+    }
+
+    fn energy(slice: &[f32]) -> f32 {
+        slice.iter().map(|&s| s * s).sum()
+    }
+
+    #[test]
+    fn test_transient_shaper_unity_passthrough() {
+        let dry = render_burst(0.0, 0.0);
+        for (i, &got) in dry.iter().enumerate() {
+            let amp = if i < 480 { 0.5 } else { 0.12 };
+            let expected = amp * fast_sin(TAU * 220.0 * (i as f32) / 48_000.0);
+            assert_eq!(got.to_bits(), expected.to_bits());
+        }
+        assert!(energy(&dry[..480]) > 10.0);
+    }
 }
