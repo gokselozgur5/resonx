@@ -218,4 +218,23 @@ mod tests {
         hi_sr.set_sample_rate_hz(1_000.0);
         assert!(abs_f32(hi_sr.process_sample(1.0) - 0.6) < 1e-5);
     }
+
+    #[test]
+    fn test_slew_limiter_instant_passthrough() {
+        let mut s = S::new(1_000.0);
+        s.set_rise_time_ms(0.0);
+        assert_eq!(s.process_sample(0.75), 0.75);
+        assert!(abs_f32(s.process_sample(-0.25) - 0.65) < 1e-5);
+
+        s.set_rise_time_ms(10.0);
+        s.set_fall_time_ms(0.0);
+        assert_eq!(s.process_sample(-0.5), -0.5);
+        assert!(abs_f32(s.process_sample(0.5) - (-0.4)) < 1e-5);
+
+        s.set_rise_time_ms(0.0);
+        for v in [0.9, -0.8, 0.3, 0.0] {
+            assert_eq!(s.process_sample(v), v);
+        }
+        assert_eq!(s.process_sample(-0.0).to_bits(), 0);
+    }
 }
