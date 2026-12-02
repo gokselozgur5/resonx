@@ -156,6 +156,43 @@ impl SubOctave {
     pub fn set_dry_level(&mut self, dry_level: f32) {
         self.dry_level = sanitize_param(dry_level, 0.0, 1.0, DEFAULT_DRY_LEVEL);
     }
+
+    /// Processes a single mono audio sample without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = sanitize_sample(input);
+        if self.prev_input <= 0.0 && x > 0.0 {
+            self.sub1_high = !self.sub1_high;
+            if self.sub1_high {
+                self.sub2_high = !self.sub2_high;
+            }
+        }
+        self.prev_input = x;
+
+        let rect = abs_f32(x);
+        let env_coeff = if rect > self.env {
+            self.attack_coeff
+        } else {
+            self.release_coeff
+        };
+        self.env = one_pole(self.env, rect, env_coeff);
+
+        let sub1_target = if self.sub1_high { self.env } else { -self.env };
+        let sub2_target = if self.sub2_high { self.env } else { -self.env };
+        self.sub1_lp = one_pole(self.sub1_lp, sub1_target, self.smooth_coeff);
+        self.sub2_lp = one_pole(self.sub2_lp, sub2_target, self.smooth_coeff);
+
+        let mixed =
+            x * self.dry_level + self.sub1_lp * self.sub1_level + self.sub2_lp * self.sub2_level;
+        sanitize_sample(mixed)
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
+    }
 }
 
 impl Default for SubOctave {
