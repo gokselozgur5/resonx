@@ -123,10 +123,12 @@ impl SampleAndHold {
     pub fn next_sample(&mut self) -> f32 {
         if self.samples_until_step <= 0.0 {
             self.value = xorshift64star_bipolar(&mut self.rng_state);
-            self.samples_until_step += self.period_samples();
-            if self.samples_until_step < 0.0 {
+            let period = self.period_samples();
+            if period <= 1.0 {
                 self.samples_until_step = 0.0;
+                return self.value;
             }
+            self.samples_until_step += period;
         }
         self.samples_until_step -= 1.0;
         self.value
