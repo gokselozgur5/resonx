@@ -9,6 +9,7 @@ pub mod fx;
 pub mod limiter;
 pub mod math;
 pub mod osc;
+pub mod reverb;
 pub mod synth;
 
 pub use chorus::StereoChorus;
