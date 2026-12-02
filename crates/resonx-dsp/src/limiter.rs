@@ -1,5 +1,27 @@
 //! Zero-allocation soft-clipping saturator and master bus ceiling limiter.
 
+use crate::math::clamp_f32;
+
+const MIN_DRIVE: f32 = 0.1;
+const MAX_DRIVE: f32 = 20.0;
+const MIN_CEILING: f32 = 0.01;
+const MAX_CEILING: f32 = 1.0;
+
+#[inline]
+fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    if value.is_nan() {
+        fallback
+    } else if value.is_infinite() {
+        if value.is_sign_positive() {
+            max
+        } else {
+            min
+        }
+    } else {
+        clamp_f32(value, min, max)
+    }
+}
+
 /// Zero-allocation hyperbolic tangent saturator and ceiling limiter stage.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SoftLimiter {
@@ -31,6 +53,21 @@ impl SoftLimiter {
     /// Returns the dry/wet mix ratio in `0.0..=1.0`.
     pub fn mix(&self) -> f32 {
         self.mix
+    }
+
+    /// Sets saturation drive clamped to `0.1..=20.0`, defaulting to `1.0` on NaN.
+    pub fn set_drive(&mut self, drive: f32) {
+        self.drive = sanitize_param(drive, MIN_DRIVE, MAX_DRIVE, 1.0);
+    }
+
+    /// Sets output ceiling clamped to `0.01..=1.0`, defaulting to `1.0` on NaN.
+    pub fn set_ceiling(&mut self, ceiling: f32) {
+        self.ceiling = sanitize_param(ceiling, MIN_CEILING, MAX_CEILING, 1.0);
+    }
+
+    /// Sets dry/wet mix clamped to `0.0..=1.0`, defaulting to `1.0` on NaN.
+    pub fn set_mix(&mut self, mix: f32) {
+        self.mix = sanitize_param(mix, 0.0, 1.0, 1.0);
     }
 }
 
