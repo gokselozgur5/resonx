@@ -69,6 +69,43 @@ impl<const N: usize> KarplusStrong<N> {
             burst_velocity: 0.0,
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the loop decay factor in `0.90..=0.999`.
+    pub fn decay(&self) -> f32 {
+        self.decay
+    }
+
+    /// Returns the low-pass damping factor in `0.0..=1.0`.
+    pub fn damping(&self) -> f32 {
+        self.damping
+    }
+
+    /// Returns the active trigger frequency in Hertz (`20.0..=5000.0`).
+    pub fn freq_hz(&self) -> f32 {
+        self.freq_hz
+    }
+
+    /// Returns the active delay line length in samples (`1.0..=(N - 1).max(1)`).
+    pub fn delay_samples(&self) -> f32 {
+        self.delay_samples
+    }
+
+    /// Clears delay, damping, and excitation state without altering parameters.
+    pub fn reset(&mut self) {
+        self.buffer.fill(0.0);
+        self.write_idx = 0;
+        self.freq_hz = DEFAULT_FREQ_HZ;
+        self.delay_samples = compute_delay::<N>(self.sample_rate_hz, DEFAULT_FREQ_HZ);
+        self.prev_delayed = 0.0;
+        self.rng_state = DEFAULT_SEED;
+        self.burst_remaining = 0;
+        self.burst_velocity = 0.0;
+    }
 }
 
 impl<const N: usize> Default for KarplusStrong<N> {
