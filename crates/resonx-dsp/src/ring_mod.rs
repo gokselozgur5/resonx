@@ -1,6 +1,6 @@
 //! Zero-allocation no_std ring modulator with sine carrier oscillator.
 
-use crate::math::clamp_f32;
+use crate::math::{clamp_f32, fast_sin, FloatExt, TAU};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -13,6 +13,15 @@ const DEFAULT_MIX: f32 = 1.0;
 #[inline]
 fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     clamp_f32(if value.is_nan() { fallback } else { value }, min, max)
+}
+
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && sample != 0.0 {
+        sample
+    } else {
+        0.0
+    }
 }
 
 /// Zero-allocation ring modulator multiplying input with an internal sine carrier.
@@ -83,6 +92,36 @@ impl RingModulator {
     /// Sets dry/wet mix ratio clamped to `0.0..=1.0`, defaulting to `1.0` on `NaN`.
     pub fn set_mix(&mut self, mix: f32) {
         self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
+    }
+
+    /// Resets carrier oscillator phase without altering configured parameters.
+    pub fn reset(&mut self) {
+        self.phase = 0.0;
+    }
+
+    /// Processes a single mono audio sample without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = sanitize_sample(input);
+        let carrier = fast_sin(self.phase * TAU);
+        self.phase += self.phase_inc;
+        if self.phase >= 1.0 {
+            self.phase -= self.phase.floor_approx();
+        }
+        let gain = (1.0 - self.mix) + carrier * self.mix;
+        let out = x * gain;
+        if out == 0.0 {
+            0.0
+        } else {
+            out
+        }
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
