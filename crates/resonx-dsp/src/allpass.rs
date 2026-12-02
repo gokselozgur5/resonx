@@ -247,4 +247,33 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn test_biquad_allpass_180_degree_phase_shift_at_center() {
+        let mut ap = AP::new(48_000.0);
+        for (sr, center_hz, q) in [
+            (48_000.0, 1_000.0, ap.q()),
+            (48_000.0, 2_500.0, 4.0),
+            (44_100.0, 500.0, 1.5),
+            (96_000.0, 6_000.0, 12.0),
+        ] {
+            ap.set_sample_rate_hz(sr);
+            ap.set_freq_hz(center_hz);
+            ap.set_q(q);
+            let (in_e, out_e, dot) = probe_tone(&mut ap, center_hz);
+            let corr = dot / in_e;
+            let cancel_err = abs_f32((in_e + out_e + 2.0 * dot) / in_e);
+            assert!(
+                abs_f32(corr + 1.0) < 1e-3 && cancel_err < 2e-3,
+                "sr={sr}, center={center_hz}, q={q}: corr={corr}, cancel_err={cancel_err}"
+            );
+        }
+
+        ap.set_sample_rate_hz(48_000.0);
+        ap.set_freq_hz(2_000.0);
+        ap.set_q(2.0);
+        let (low_in, _, low_dot) = probe_tone(&mut ap, 50.0);
+        let (high_in, _, high_dot) = probe_tone(&mut ap, 18_000.0);
+        assert!(low_dot / low_in > 0.95 && high_dot / high_in > 0.85);
+    }
 }
