@@ -139,3 +139,46 @@ impl Default for AutoPan {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::AutoPan;
+
+    #[test]
+    fn test_auto_pan_rate_and_sample_rate_clamping() {
+        let mut pan = AutoPan::new(f32::NAN);
+        assert_eq!(pan, AutoPan::default());
+        assert_eq!(
+            (
+                pan.sample_rate_hz(),
+                pan.rate_hz(),
+                pan.depth(),
+                pan.center_pan()
+            ),
+            (44_100.0, 1.0, 1.0, 0.0)
+        );
+        for (v, exp) in [
+            (0.0, 1.0),
+            (f32::NEG_INFINITY, 1.0),
+            (500_000.0, 384_000.0),
+            (f32::INFINITY, 384_000.0),
+            (f32::NAN, 44_100.0),
+            (48_000.0, 48_000.0),
+        ] {
+            assert_eq!(AutoPan::new(v).sample_rate_hz(), exp);
+            pan.set_sample_rate_hz(v);
+            assert_eq!(pan.sample_rate_hz(), exp);
+        }
+        for (v, exp) in [
+            (0.01, 0.05),
+            (f32::NEG_INFINITY, 0.05),
+            (40.0, 20.0),
+            (f32::INFINITY, 20.0),
+            (f32::NAN, 1.0),
+            (3.5, 3.5),
+        ] {
+            pan.set_rate_hz(v);
+            assert_eq!(pan.rate_hz(), exp);
+        }
+    }
+}
