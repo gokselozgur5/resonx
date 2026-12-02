@@ -197,6 +197,35 @@ mod tests {
         }
         assert!(seen_pos && seen_neg && seen_diff);
     }
+
+    #[test]
+    fn test_pink_noise_reset_and_block_parity() {
+        let mut sample_pn = PN::new(0xCAFE_BABE);
+        sample_pn.set_gain(1.35);
+        let fresh = sample_pn;
+        let mut block_pn = sample_pn;
+
+        let mut expected = [0.0; 256];
+        for s in &mut expected {
+            *s = sample_pn.next_sample();
+        }
+        let mut block = [0.0; 256];
+        block_pn.fill_block(&mut block);
+        assert!(block
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert_eq!(block_pn, sample_pn);
+
+        block_pn.reset();
+        assert_eq!(block_pn, fresh);
+        let mut replayed = [0.0; 256];
+        block_pn.fill_block(&mut replayed);
+        assert!(replayed
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
 }
 
 impl Default for PinkNoise {
