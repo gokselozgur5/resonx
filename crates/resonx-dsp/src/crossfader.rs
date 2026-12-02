@@ -169,4 +169,27 @@ mod tests {
         xf.set_curve(CrossfadeCurve::EqualPower);
         assert_eq!(xf.curve(), CrossfadeCurve::EqualPower);
     }
+
+    #[test]
+    fn test_crossfader_endpoints_and_linear_blend() {
+        for curve in [CrossfadeCurve::Linear, CrossfadeCurve::EqualPower] {
+            let pure_a = Crossfader::with_curve(curve, 0.0);
+            let pure_b = Crossfader::with_curve(curve, 1.0);
+            for (a, b) in [(0.75_f32, -0.4_f32), (-0.85, 0.2), (0.0, 0.9)] {
+                assert_eq!(pure_a.process_sample(a, b), a);
+                assert_eq!(pure_b.process_sample(a, b), b);
+            }
+        }
+
+        let mut linear = Crossfader::with_curve(CrossfadeCurve::Linear, 0.5);
+        assert_eq!(linear.process_sample(0.8, 0.2), 0.5);
+        assert_eq!(linear.process_sample(-0.6, 0.6), 0.0);
+
+        linear.set_position(0.25);
+        assert_eq!(linear.process_sample(0.8, -0.4), 0.5);
+
+        linear.set_curve(CrossfadeCurve::EqualPower);
+        linear.set_position(0.5);
+        assert!(linear.process_sample(1.0, 1.0) > 1.0);
+    }
 }
