@@ -39,6 +39,39 @@ impl<const N: usize> StereoChorus<N> {
             lfo_phase: 0.0,
         }
     }
+
+    /// Returns the configured sample rate in Hertz.
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the LFO modulation rate in Hertz.
+    pub fn rate_hz(&self) -> f32 {
+        self.rate_hz
+    }
+
+    /// Returns the peak modulation excursion in samples.
+    pub fn depth_samples(&self) -> f32 {
+        self.depth_samples
+    }
+
+    /// Returns the center delay length in samples.
+    pub fn base_delay_samples(&self) -> f32 {
+        self.base_delay_samples
+    }
+
+    /// Returns the dry/wet mix ratio in `0.0..=1.0`.
+    pub fn mix(&self) -> f32 {
+        self.mix
+    }
+
+    /// Clears delay buffers and resets LFO phase without altering parameters.
+    pub fn reset(&mut self) {
+        self.left_buf.fill(0.0);
+        self.right_buf.fill(0.0);
+        self.write_idx = 0;
+        self.lfo_phase = 0.0;
+    }
 }
 
 impl<const N: usize> Default for StereoChorus<N> {
