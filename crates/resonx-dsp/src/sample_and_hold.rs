@@ -45,4 +45,30 @@ impl SampleAndHold {
             value: 0.0,
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the stepped modulation rate in Hertz (`0.1..=100.0`).
+    pub fn rate_hz(&self) -> f32 {
+        self.rate_hz
+    }
+
+    /// Returns the active non-zero PRNG seed.
+    pub fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    /// Returns the currently held stepped output value in `[-1.0, 1.0]`.
+    pub fn value(&self) -> f32 {
+        self.value
+    }
+}
+
+impl Default for SampleAndHold {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ, DEFAULT_SEED)
+    }
 }
