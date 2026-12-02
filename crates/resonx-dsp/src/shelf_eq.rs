@@ -241,6 +241,21 @@ impl Default for ShelfFilter {
 #[cfg(test)]
 mod tests {
     use super::{ShelfFilter as SF, ShelfMode};
+    use crate::math::{abs_f32, fast_sin, TAU};
+
+    fn tone_energy(eq: &mut SF, freq_hz: f32) -> f32 {
+        eq.reset();
+        let step = TAU * freq_hz / eq.sample_rate_hz();
+        for n in 0..2048 {
+            let _ = eq.process_sample(fast_sin(n as f32 * step));
+        }
+        let mut acc = 0.0_f32;
+        for n in 2048..3072 {
+            let y = eq.process_sample(fast_sin(n as f32 * step));
+            acc += y * y;
+        }
+        acc / 1024.0
+    }
 
     type Case = (fn(&mut SF, f32), fn(&SF) -> f32, [f32; 4]);
 
@@ -284,5 +299,30 @@ mod tests {
                 assert_eq!(get(&eq).to_bits(), exp.to_bits());
             }
         }
+    }
+
+    #[test]
+    fn test_shelf_filter_flat_passthrough_and_low_shelf_boost_cut() {
+        let mut eq = SF::new(48_000.0);
+        for mode in [ShelfMode::Low, ShelfMode::High] {
+            eq.set_mode(mode);
+            for s in [0.37, -0.82, 0.125, -0.05] {
+                assert_eq!(eq.process_sample(s).to_bits(), s.to_bits());
+            }
+        }
+
+        eq.set_mode(ShelfMode::Low);
+        eq.set_freq_hz(250.0);
+        eq.set_gain_db(6.0);
+        assert!(abs_f32(tone_energy(&mut eq, 50.0) - 1.99) < 0.08);
+        assert!(abs_f32(tone_energy(&mut eq, 8_000.0) - 0.5) < 0.02);
+
+        eq.set_gain_db(-6.0);
+        assert!(abs_f32(tone_energy(&mut eq, 50.0) - 0.126) < 0.02);
+        assert!(abs_f32(tone_energy(&mut eq, 8_000.0) - 0.5) < 0.02);
+
+        eq.set_freq_hz(1_500.0);
+        eq.set_gain_db(12.0);
+        assert!(tone_energy(&mut eq, 300.0) > 6.5 && tone_energy(&mut eq, 12_000.0) < 0.6);
     }
 }
