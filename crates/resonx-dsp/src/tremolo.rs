@@ -1,0 +1,47 @@
+//! Zero-allocation no_std stereo LFO amplitude tremolo effect.
+
+use crate::math::clamp_f32;
+
+const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
+const DEFAULT_RATE_HZ: f32 = 4.0;
+const DEFAULT_DEPTH: f32 = 0.75;
+const DEFAULT_STEREO_PHASE_DEG: f32 = 0.0;
+
+#[inline]
+fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    clamp_f32(if value.is_nan() { fallback } else { value }, min, max)
+}
+
+/// Zero-allocation stereo amplitude tremolo modulated by a phase-offset sine LFO.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StereoTremolo {
+    sample_rate_hz: f32,
+    rate_hz: f32,
+    depth: f32,
+    stereo_phase_deg: f32,
+    lfo_phase: f32,
+    phase_inc: f32,
+    stereo_phase_offset: f32,
+}
+
+impl StereoTremolo {
+    /// Creates a tremolo (`4.0` Hz rate, `0.75` depth, `0.0` deg stereo phase) at `sample_rate_hz`.
+    pub fn new(sample_rate_hz: f32) -> Self {
+        let sr = sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ);
+        Self {
+            sample_rate_hz: sr,
+            rate_hz: DEFAULT_RATE_HZ,
+            depth: DEFAULT_DEPTH,
+            stereo_phase_deg: DEFAULT_STEREO_PHASE_DEG,
+            lfo_phase: 0.0,
+            phase_inc: DEFAULT_RATE_HZ / sr,
+            stereo_phase_offset: 0.0,
+        }
+    }
+}
+
+impl Default for StereoTremolo {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
+}

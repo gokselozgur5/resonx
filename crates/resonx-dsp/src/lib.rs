@@ -18,6 +18,7 @@ pub mod osc;
 pub mod reverb;
 pub mod ring_mod;
 pub mod synth;
+pub mod tremolo;
 
 pub use auto_pan::AutoPan;
 pub use bitcrusher::BitCrusher;
@@ -30,3 +31,4 @@ pub use gate::NoiseGate;
 pub use limiter::SoftLimiter;
 pub use reverb::StereoReverb;
 pub use ring_mod::RingModulator;
+pub use tremolo::StereoTremolo;
