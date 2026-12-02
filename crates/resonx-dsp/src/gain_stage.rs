@@ -227,4 +227,25 @@ mod tests {
         }
         assert_eq!(GainStage::with_gain_db(24.0).process_sample(f32::MAX), 0.0);
     }
+
+    #[test]
+    fn test_gain_stage_process_block_parity() {
+        let input = [0.75, -0.4, f32::NAN, 0.0, f32::INFINITY, -0.0, 0.2];
+        for (gain_db, invert, mute) in [
+            (0.0, false, false),
+            (6.0, true, false),
+            (-6.0, false, true),
+            (-12.0, true, false),
+        ] {
+            let mut stage = GainStage::with_gain_db(gain_db);
+            stage.set_invert_phase(invert);
+            stage.set_mute(mute);
+            let mut block = input;
+            stage.process_block(&mut block);
+            for i in 0..input.len() {
+                assert_eq!(block[i].to_bits(), stage.process_sample(input[i]).to_bits());
+            }
+            stage.process_block(&mut []);
+        }
+    }
 }
