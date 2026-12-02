@@ -39,6 +39,26 @@ impl StereoWidth {
             balance: sanitize_param(balance, MIN_BALANCE, MAX_BALANCE, DEFAULT_BALANCE),
         }
     }
+
+    /// Returns the Mid/Side stereo width multiplier in `0.0..=2.0`.
+    pub fn width(&self) -> f32 {
+        self.width
+    }
+
+    /// Returns the stereo output balance in `-1.0..=1.0` (`-1.0` left, `1.0` right).
+    pub fn balance(&self) -> f32 {
+        self.balance
+    }
+
+    /// Sets stereo width clamped to `0.0..=2.0`, defaulting to `1.0` on `NaN`.
+    pub fn set_width(&mut self, width: f32) {
+        self.width = sanitize_param(width, MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH);
+    }
+
+    /// Sets stereo balance clamped to `-1.0..=1.0`, defaulting to `0.0` on `NaN`.
+    pub fn set_balance(&mut self, balance: f32) {
+        self.balance = sanitize_param(balance, MIN_BALANCE, MAX_BALANCE, DEFAULT_BALANCE);
+    }
 }
 
 impl Default for StereoWidth {
