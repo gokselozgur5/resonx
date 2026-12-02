@@ -245,4 +245,28 @@ mod tests {
         }
         assert!(seen_pos && seen_neg && seen_diff);
     }
+
+    #[test]
+    fn test_sample_and_hold_reset_and_block_parity() {
+        let mut sample_sh = SH::new(1_000.0, 0xCAFE_BABE);
+        sample_sh.set_rate_hz(75.0);
+        let fresh = sample_sh;
+        let mut block_sh = sample_sh;
+
+        let mut expected = [0.0; 128];
+        for s in &mut expected {
+            *s = sample_sh.next_sample();
+        }
+        let mut block = [0.0; 128];
+        block_sh.fill_block(&mut block);
+        assert_eq!(block, expected);
+        assert_eq!(block_sh.value(), sample_sh.value());
+
+        block_sh.reset();
+        assert_eq!(block_sh, fresh);
+        assert_eq!(block_sh.value().to_bits(), 0);
+        let mut replayed = [0.0; 128];
+        block_sh.fill_block(&mut replayed);
+        assert_eq!(replayed, expected);
+    }
 }
