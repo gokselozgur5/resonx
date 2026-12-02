@@ -180,6 +180,39 @@ impl<const N: usize> KarplusStrong<N> {
             (self.delay_samples as usize).clamp(1, N)
         };
     }
+
+    /// Synthesizes one mono audio sample without allocating.
+    #[inline]
+    pub fn process_sample(&mut self) -> f32 {
+        if N == 0 {
+            return 0.0;
+        }
+        let delayed = if N == 1 {
+            self.buffer[0]
+        } else {
+            read_interpolated(&self.buffer, self.write_idx, self.delay_samples)
+        };
+        let half_damp = 0.5 * self.damping;
+        let filtered = delayed * (1.0 - half_damp) + self.prev_delayed * half_damp;
+        self.prev_delayed = delayed;
+        let excitation = if self.burst_remaining > 0 {
+            self.burst_remaining -= 1;
+            xorshift64star_bipolar(&mut self.rng_state) * self.burst_velocity
+        } else {
+            0.0
+        };
+        let next = sanitize_sample(excitation + filtered * self.decay);
+        self.buffer[self.write_idx] = next;
+        self.write_idx = (self.write_idx + 1) % N;
+        next
+    }
+
+    /// Synthesizes a mono audio block in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample();
+        }
+    }
 }
 
 impl<const N: usize> Default for KarplusStrong<N> {
