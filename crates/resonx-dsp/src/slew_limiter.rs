@@ -131,3 +131,53 @@ impl Default for SlewLimiter {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::SlewLimiter as S;
+
+    fn check(s: &mut S, set: fn(&mut S, f32), get: fn(&S) -> f32, (lo, hi, def): (f32, f32, f32)) {
+        for (v, exp) in [
+            (lo - 10.0, lo),
+            (f32::NEG_INFINITY, lo),
+            (hi + 10.0, hi),
+            (f32::INFINITY, hi),
+            (f32::NAN, def),
+        ] {
+            set(s, v);
+            assert_eq!(get(s), exp);
+        }
+    }
+
+    #[test]
+    fn test_slew_limiter_parameter_clamping_and_non_finite() {
+        let mut s = S::new(f32::NAN);
+        assert_eq!(s.sample_rate_hz(), 44_100.0);
+        assert_eq!(s, S::default());
+        assert_eq!(s.value().to_bits(), 0);
+        assert_eq!(S::new(0.0).sample_rate_hz(), 1.0);
+        assert_eq!(S::new(500_000.0).sample_rate_hz(), 384_000.0);
+        check(
+            &mut s,
+            S::set_sample_rate_hz,
+            S::sample_rate_hz,
+            (1.0, 384_000.0, 44_100.0),
+        );
+        check(
+            &mut s,
+            S::set_rise_time_ms,
+            S::rise_time_ms,
+            (0.0, 5000.0, 10.0),
+        );
+        check(
+            &mut s,
+            S::set_fall_time_ms,
+            S::fall_time_ms,
+            (0.0, 5000.0, 10.0),
+        );
+        s.set_rise_time_ms(-0.0);
+        s.set_fall_time_ms(-0.0);
+        assert_eq!(s.rise_time_ms().to_bits(), 0);
+        assert_eq!(s.fall_time_ms().to_bits(), 0);
+    }
+}
