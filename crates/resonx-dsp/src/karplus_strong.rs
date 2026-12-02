@@ -6,8 +6,14 @@ const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
 const MAX_SAMPLE_RATE_HZ: f32 = 384_000.0;
 const DEFAULT_DECAY: f32 = 0.992;
+const MIN_DECAY: f32 = 0.90;
+const MAX_DECAY: f32 = 0.999;
 const DEFAULT_DAMPING: f32 = 0.3;
+const MIN_DAMPING: f32 = 0.0;
+const MAX_DAMPING: f32 = 1.0;
 const DEFAULT_FREQ_HZ: f32 = 440.0;
+const MIN_FREQ_HZ: f32 = 20.0;
+const MAX_FREQ_HZ: f32 = 5_000.0;
 const DEFAULT_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 
 #[inline]
@@ -105,6 +111,44 @@ impl<const N: usize> KarplusStrong<N> {
         self.rng_state = DEFAULT_SEED;
         self.burst_remaining = 0;
         self.burst_velocity = 0.0;
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        self.delay_samples = compute_delay::<N>(self.sample_rate_hz, self.freq_hz);
+    }
+
+    /// Sets loop decay factor clamped to `0.90..=0.999`, defaulting on `NaN`.
+    pub fn set_decay(&mut self, decay: f32) {
+        self.decay = sanitize_param(decay, MIN_DECAY, MAX_DECAY, DEFAULT_DECAY);
+    }
+
+    /// Sets low-pass damping factor clamped to `0.0..=1.0`, defaulting on `NaN`.
+    pub fn set_damping(&mut self, damping: f32) {
+        self.damping = sanitize_param(damping, MIN_DAMPING, MAX_DAMPING, DEFAULT_DAMPING);
+    }
+
+    /// Plucks the string at `freq_hz` (`20.0..=5000.0`) with `velocity` (`0.0..=1.0`).
+    pub fn trigger(&mut self, freq_hz: f32, velocity: f32) {
+        let freq = sanitize_param(freq_hz, MIN_FREQ_HZ, MAX_FREQ_HZ, DEFAULT_FREQ_HZ);
+        let vel = sanitize_param(velocity, 0.0, 1.0, 0.0);
+        self.freq_hz = freq;
+        self.delay_samples = compute_delay::<N>(self.sample_rate_hz, freq);
+        self.buffer.fill(0.0);
+        self.write_idx = 0;
+        self.prev_delayed = 0.0;
+        self.burst_velocity = vel;
+        self.burst_remaining = if N == 0 || vel == 0.0 {
+            0
+        } else {
+            (self.delay_samples as usize).clamp(1, N)
+        };
     }
 }
 
