@@ -254,4 +254,39 @@ mod tests {
         let second_echo = delay.process_frame(0.0, 0.0).0;
         assert!((second_echo - 0.4).abs() < 1e-6, "got {second_echo}");
     }
+
+    #[test]
+    fn test_stereo_delay_ping_pong_cross_channel_echo() {
+        let mut delay = StereoDelay::<8>::new();
+        delay.set_delay_samples(2);
+        delay.set_feedback(0.5);
+        delay.set_cross_feed(1.0);
+        delay.set_mix(1.0);
+
+        assert_eq!(delay.process_frame(1.0, 0.0), (0.0, 0.0));
+        for frame in 1..=8 {
+            let (l, r) = delay.process_frame(0.0, 0.0);
+            let (exp_l, exp_r) = match frame {
+                2 => (1.0, 0.0),
+                4 => (0.0, 0.5),
+                6 => (0.25, 0.0),
+                8 => (0.0, 0.125),
+                _ => (0.0, 0.0),
+            };
+            assert!((l - exp_l).abs() < 1e-6, "L frame {frame}: {l}");
+            assert!((r - exp_r).abs() < 1e-6, "R frame {frame}: {r}");
+        }
+    }
+
+    #[test]
+    fn test_stereo_delay_zero_input_silence() {
+        let mut delay = StereoDelay::<16>::new();
+        delay.set_feedback(0.95);
+        delay.set_cross_feed(0.75);
+        delay.set_mix(0.6);
+
+        for _ in 0..32 {
+            assert_eq!(delay.process_frame(0.0, -0.0), (0.0, 0.0));
+        }
+    }
 }
