@@ -8,6 +8,7 @@ const MAX_SAMPLE_RATE_HZ: f32 = 384_000.0;
 const DEFAULT_FREQ_HZ: f32 = 1_000.0;
 const MIN_FREQ_HZ: f32 = 20.0;
 const MAX_FREQ_HZ: f32 = 20_000.0;
+#[allow(clippy::approx_constant)]
 const DEFAULT_Q: f32 = 0.7071;
 const MIN_Q: f32 = 0.1;
 const MAX_Q: f32 = 20.0;
@@ -131,6 +132,23 @@ impl BiquadAllpass {
     pub fn reset(&mut self) {
         self.z1 = 0.0;
         self.z2 = 0.0;
+    }
+
+    /// Processes a single mono audio sample through the allpass filter without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = sanitize_sample(input);
+        let y = sanitize_sample(self.b0 * x + self.z1);
+        self.z1 = sanitize_sample(self.b1 * x - self.a1 * y + self.z2);
+        self.z2 = sanitize_sample(self.b2 * x - self.a2 * y);
+        y
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
