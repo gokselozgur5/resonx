@@ -194,6 +194,21 @@ impl Default for ParametricBand {
 #[cfg(test)]
 mod tests {
     use super::ParametricBand as PB;
+    use crate::math::{abs_f32, fast_sin, TAU};
+
+    fn tone_energy(eq: &mut PB, freq_hz: f32) -> f32 {
+        eq.reset();
+        let step = TAU * freq_hz / eq.sample_rate_hz();
+        for n in 0..2048 {
+            let _ = eq.process_sample(fast_sin(n as f32 * step));
+        }
+        let mut acc = 0.0_f32;
+        for n in 2048..3072 {
+            let y = eq.process_sample(fast_sin(n as f32 * step));
+            acc += y * y;
+        }
+        acc / 1024.0
+    }
 
     type Case = (fn(&mut PB, f32), fn(&PB) -> f32, [f32; 4]);
 
@@ -236,5 +251,29 @@ mod tests {
                 assert_eq!(get(&eq).to_bits(), exp.to_bits());
             }
         }
+    }
+
+    #[test]
+    fn test_parametric_band_flat_passthrough_and_peaking_boost_cut() {
+        let mut eq = PB::new(48_000.0);
+        for s in [0.37, -0.82, 0.125, -0.05] {
+            assert_eq!(eq.process_sample(s).to_bits(), s.to_bits());
+        }
+
+        eq.set_freq_hz(1_000.0);
+        eq.set_q(1.0);
+        eq.set_gain_db(6.0);
+        assert!(abs_f32(tone_energy(&mut eq, 1_000.0) - 1.99) < 0.08);
+        assert!(abs_f32(tone_energy(&mut eq, 50.0) - 0.5) < 0.02);
+        assert!(abs_f32(tone_energy(&mut eq, 16_000.0) - 0.5) < 0.02);
+
+        eq.set_gain_db(-6.0);
+        assert!(abs_f32(tone_energy(&mut eq, 1_000.0) - 0.126) < 0.02);
+        assert!(abs_f32(tone_energy(&mut eq, 50.0) - 0.5) < 0.02);
+        assert!(abs_f32(tone_energy(&mut eq, 16_000.0) - 0.5) < 0.02);
+
+        eq.set_freq_hz(3_000.0);
+        eq.set_gain_db(12.0);
+        assert!(tone_energy(&mut eq, 3_000.0) > 6.5 && tone_energy(&mut eq, 1_000.0) < 1.0);
     }
 }
