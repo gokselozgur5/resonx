@@ -116,6 +116,31 @@ impl ShelfFilter {
             z2: 0.0,
         }
     }
+
+    /// Returns the active shelf orientation (`Low` or `High`).
+    pub fn mode(&self) -> ShelfMode {
+        self.mode
+    }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the shelf corner frequency in Hertz (`20.0..=20000.0`).
+    pub fn freq_hz(&self) -> f32 {
+        self.freq_hz
+    }
+
+    /// Returns the shelf transition slope (`0.1..=1.0`).
+    pub fn slope(&self) -> f32 {
+        self.slope
+    }
+
+    /// Returns the shelf boost or cut gain in decibels (`-24.0..=24.0`).
+    pub fn gain_db(&self) -> f32 {
+        self.gain_db
+    }
 }
 
 impl Default for ShelfFilter {
