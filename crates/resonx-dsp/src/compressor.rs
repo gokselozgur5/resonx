@@ -168,3 +168,48 @@ impl Default for Compressor {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Compressor as C;
+
+    fn check(c: &mut C, set: fn(&mut C, f32), get: fn(&C) -> f32, lo: f32, hi: f32, def: f32) {
+        for (v, exp) in [
+            (lo - 10.0, lo),
+            (f32::NEG_INFINITY, lo),
+            (hi + 10.0, hi),
+            (f32::INFINITY, hi),
+            (f32::NAN, def),
+        ] {
+            set(c, v);
+            assert_eq!(get(c), exp);
+        }
+    }
+
+    #[test]
+    fn test_compressor_parameter_clamping_and_non_finite() {
+        let mut c = C::new(f32::NAN);
+        assert_eq!(c.sample_rate_hz(), 44_100.0);
+        assert_eq!(c, C::default());
+        check(
+            &mut c,
+            C::set_sample_rate_hz,
+            C::sample_rate_hz,
+            1.0,
+            384_000.0,
+            44_100.0,
+        );
+        check(
+            &mut c,
+            C::set_threshold_db,
+            C::threshold_db,
+            -60.0,
+            0.0,
+            -18.0,
+        );
+        check(&mut c, C::set_ratio, C::ratio, 1.0, 20.0, 4.0);
+        check(&mut c, C::set_attack_ms, C::attack_ms, 0.1, 200.0, 10.0);
+        check(&mut c, C::set_release_ms, C::release_ms, 5.0, 2000.0, 100.0);
+        check(&mut c, C::set_makeup_db, C::makeup_db, -12.0, 24.0, 0.0);
+    }
+}
