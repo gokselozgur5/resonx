@@ -61,6 +61,26 @@ impl EnvelopeFollower {
     pub fn level(&self) -> f32 {
         self.level
     }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz =
+            sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ);
+        self.attack_coeff = time_coeff(self.attack_ms, self.sample_rate_hz);
+        self.release_coeff = time_coeff(self.release_ms, self.sample_rate_hz);
+    }
+
+    /// Sets attack time clamped to `0.05..=500.0` ms, defaulting on `NaN`.
+    pub fn set_attack_ms(&mut self, attack_ms: f32) {
+        self.attack_ms = sanitize_param(attack_ms, 0.05, 500.0, DEFAULT_ATTACK_MS);
+        self.attack_coeff = time_coeff(self.attack_ms, self.sample_rate_hz);
+    }
+
+    /// Sets release time clamped to `1.0..=2000.0` ms, defaulting on `NaN`.
+    pub fn set_release_ms(&mut self, release_ms: f32) {
+        self.release_ms = sanitize_param(release_ms, 1.0, 2000.0, DEFAULT_RELEASE_MS);
+        self.release_coeff = time_coeff(self.release_ms, self.sample_rate_hz);
+    }
 }
 
 impl Default for EnvelopeFollower {
