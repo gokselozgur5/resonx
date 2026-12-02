@@ -18,6 +18,7 @@ const MIN_FEEDBACK: f32 = -0.9;
 const MAX_FEEDBACK: f32 = 0.9;
 const DEFAULT_FEEDBACK: f32 = 0.4;
 const DEFAULT_MIX: f32 = 0.5;
+const STAGES: usize = 4;
 
 #[inline]
 fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
@@ -29,6 +30,12 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct AllpassStage {
+    x1: f32,
+    y1: f32,
+}
+
 /// Zero-allocation 4-stage first-order allpass phaser with LFO sweep and feedback.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Phaser {
@@ -38,6 +45,9 @@ pub struct Phaser {
     max_freq_hz: f32,
     feedback: f32,
     mix: f32,
+    stages: [AllpassStage; STAGES],
+    last_out: f32,
+    lfo_phase: f32,
 }
 
 impl Phaser {
@@ -56,6 +66,9 @@ impl Phaser {
             max_freq_hz: DEFAULT_MAX_FREQ_HZ,
             feedback: DEFAULT_FEEDBACK,
             mix: DEFAULT_MIX,
+            stages: [AllpassStage::default(); STAGES],
+            last_out: 0.0,
+            lfo_phase: 0.0,
         }
     }
 
@@ -132,6 +145,13 @@ impl Phaser {
     /// Sets dry/wet mix ratio clamped to `0.0..=1.0`, defaulting on `NaN`.
     pub fn set_mix(&mut self, mix: f32) {
         self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
+    }
+
+    /// Clears allpass stage memory, feedback history, and LFO phase without altering parameters.
+    pub fn reset(&mut self) {
+        self.stages = [AllpassStage::default(); STAGES];
+        self.last_out = 0.0;
+        self.lfo_phase = 0.0;
     }
 }
 
