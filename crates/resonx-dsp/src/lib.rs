@@ -2,6 +2,7 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 pub mod chorus;
+pub mod compressor;
 pub mod delay;
 pub mod envelope;
 pub mod filter;
@@ -13,6 +14,7 @@ pub mod reverb;
 pub mod synth;
 
 pub use chorus::StereoChorus;
+pub use compressor::Compressor;
 pub use delay::StereoDelay;
 pub use limiter::SoftLimiter;
 pub use reverb::StereoReverb;
