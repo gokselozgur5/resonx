@@ -1,6 +1,6 @@
 //! Zero-allocation no_std high-frequency harmonic exciter for air and presence.
 
-use crate::math::{clamp_f32, fast_cos, fast_sin, PI};
+use crate::math::{abs_f32, clamp_f32, fast_cos, fast_sin, fast_tanh, PI};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -12,6 +12,26 @@ const DEFAULT_DRIVE: f32 = 2.5;
 const MIN_DRIVE: f32 = 1.0;
 const MAX_DRIVE: f32 = 8.0;
 const DEFAULT_MIX: f32 = 0.3;
+const SAT_BIAS: f32 = 0.25;
+const DC_POLE: f32 = 0.995;
+
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && abs_f32(sample) >= 1e-30 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn asymmetric_saturate(hp: f32, drive: f32) -> f32 {
+    let driven = hp * drive;
+    if !driven.is_finite() {
+        return if driven.is_sign_negative() { -1.0 } else { 1.0 };
+    }
+    fast_tanh(driven + SAT_BIAS) - fast_tanh(SAT_BIAS)
+}
 
 #[inline]
 fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
@@ -127,6 +147,26 @@ impl HarmonicExciter {
     /// Sets additive harmonic blend clamped to `0.0..=1.0`, defaulting to `0.3` on `NaN`.
     pub fn set_mix(&mut self, mix: f32) {
         self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
+    }
+
+    /// Processes a single mono audio sample without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = sanitize_sample(input);
+        let hp = sanitize_sample(self.hp_k * x + self.hp_z1);
+        self.hp_z1 = sanitize_sample(-self.hp_k * x + self.hp_p * hp);
+
+        let raw_sat = asymmetric_saturate(hp, self.drive);
+        let ac_sat = sanitize_sample(raw_sat - self.prev_sat + DC_POLE * self.prev_dc);
+        self.prev_sat = sanitize_sample(raw_sat);
+        self.prev_dc = ac_sat;
+
+        let out = if self.mix == 0.0 {
+            x
+        } else {
+            x + self.mix * ac_sat
+        };
+        sanitize_sample(out)
     }
 }
 
