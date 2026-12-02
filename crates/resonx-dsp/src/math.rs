@@ -89,6 +89,31 @@ pub fn db_to_linear(db: f32) -> f32 {
     fast_exp2(exp2_arg)
 }
 
+/// Converts a positive linear amplitude to decibels (`-180.0` dB floor).
+#[inline]
+pub fn linear_to_db(linear: f32) -> f32 {
+    if !linear.is_finite() || linear <= 1e-9 {
+        -180.0
+    } else {
+        fast_log2(linear) * (20.0 * core::f32::consts::LOG10_2)
+    }
+}
+
+/// Fast base-2 logarithm approximation for positive normal floats.
+#[inline]
+pub fn fast_log2(x: f32) -> f32 {
+    if !x.is_finite() || x < f32::MIN_POSITIVE {
+        return -126.0;
+    }
+    let bits = x.to_bits();
+    let exp = (((bits >> 23) & 0xFF) as i32 - 127) as f32;
+    let mant = f32::from_bits((bits & 0x007F_FFFF) | 0x3F80_0000);
+    let u = (mant - 1.0) / (mant + 1.0);
+    let u2 = u * u;
+    let ln_mant = 2.0 * u * (1.0 + u2 * (1.0 / 3.0 + u2 * (0.2 + u2 / 7.0)));
+    exp + ln_mant * core::f32::consts::LOG2_E
+}
+
 /// Fast base-2 exponentiation approximation for float values.
 #[inline]
 pub fn fast_exp2(x: f32) -> f32 {
@@ -155,5 +180,17 @@ mod tests {
     fn test_db_to_linear() {
         assert!((db_to_linear(0.0) - 1.0).abs() < 1e-3);
         assert!((db_to_linear(-6.0) - 0.50118).abs() < 1e-2);
+    }
+
+    #[test]
+    fn test_fast_log2_and_linear_to_db() {
+        assert_eq!(fast_log2(1.0), 0.0);
+        assert_eq!(fast_log2(0.5), -1.0);
+        assert!((fast_log2(1.5) - 0.5849625).abs() < 1e-5);
+        assert_eq!(linear_to_db(1.0), 0.0);
+        assert!((linear_to_db(0.5) - (-6.0206)).abs() < 1e-3);
+        assert!((linear_to_db(0.1) - (-20.0)).abs() < 1e-3);
+        assert_eq!(linear_to_db(0.0), -180.0);
+        assert_eq!(linear_to_db(f32::NAN), -180.0);
     }
 }
