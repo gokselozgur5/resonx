@@ -150,3 +150,46 @@ impl Default for StereoTremolo {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::StereoTremolo;
+
+    #[test]
+    fn test_stereo_tremolo_sample_rate_and_rate_clamping() {
+        let mut t = StereoTremolo::new(f32::NAN);
+        assert_eq!(t, StereoTremolo::default());
+        assert_eq!(
+            (
+                t.sample_rate_hz(),
+                t.rate_hz(),
+                t.depth(),
+                t.stereo_phase_deg()
+            ),
+            (44_100.0, 4.0, 0.75, 0.0)
+        );
+        for (v, exp) in [
+            (0.0, 1.0),
+            (f32::NEG_INFINITY, 1.0),
+            (500_000.0, 384_000.0),
+            (f32::INFINITY, 384_000.0),
+            (f32::NAN, 44_100.0),
+            (48_000.0, 48_000.0),
+        ] {
+            assert_eq!(StereoTremolo::new(v).sample_rate_hz(), exp);
+            t.set_sample_rate_hz(v);
+            assert_eq!(t.sample_rate_hz(), exp);
+        }
+        for (v, exp) in [
+            (0.01, 0.05),
+            (f32::NEG_INFINITY, 0.05),
+            (40.0, 25.0),
+            (f32::INFINITY, 25.0),
+            (f32::NAN, 4.0),
+            (8.5, 8.5),
+        ] {
+            t.set_rate_hz(v);
+            assert_eq!(t.rate_hz(), exp);
+        }
+    }
+}
