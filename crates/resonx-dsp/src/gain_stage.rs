@@ -123,6 +123,22 @@ impl GainStage {
         self.effective_gain =
             compute_effective_gain(self.gain_linear, self.invert_phase, self.mute);
     }
+
+    /// Processes a single mono sample with gain, polarity inversion, and mute (`NaN`/inf -> `0.0`).
+    #[inline]
+    pub fn process_sample(&self, input: f32) -> f32 {
+        if self.mute || !input.is_finite() || input == 0.0 {
+            return 0.0;
+        }
+        sanitize_sample(input * self.effective_gain)
+    }
+
+    /// Processes a mono sample buffer in place without allocating.
+    pub fn process_block(&self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
+    }
 }
 
 impl Default for GainStage {
