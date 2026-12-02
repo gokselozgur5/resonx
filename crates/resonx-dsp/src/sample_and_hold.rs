@@ -20,6 +20,18 @@ fn sanitize_seed(seed: u64) -> u64 {
     }
 }
 
+#[inline]
+fn xorshift64star_bipolar(state: &mut u64) -> f32 {
+    let mut x = *state;
+    x ^= x >> 12;
+    x ^= x << 25;
+    x ^= x >> 27;
+    *state = x;
+    let mixed = x.wrapping_mul(0x2545_F491_4F6C_DD1D);
+    let unit = ((mixed >> 40) as f32) * (1.0 / 8_388_608.0);
+    clamp_f32(unit - 1.0, -1.0, 1.0)
+}
+
 /// Zero-allocation deterministic stepped sample-and-hold modulator.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SampleAndHold {
@@ -96,6 +108,34 @@ impl SampleAndHold {
     pub fn set_seed(&mut self, seed: u64) {
         self.seed = sanitize_seed(seed);
         self.rng_state = self.seed;
+    }
+
+    /// Resets RNG state, step countdown, and held value without altering parameters.
+    pub fn reset(&mut self) {
+        self.rng_state = self.seed;
+        self.samples_until_step = 0.0;
+        self.value = 0.0;
+    }
+
+    /// Advances the stepped clock by one sample and returns the held value in `[-1.0, 1.0]`.
+    #[inline]
+    pub fn next_sample(&mut self) -> f32 {
+        if self.samples_until_step <= 0.0 {
+            self.value = xorshift64star_bipolar(&mut self.rng_state);
+            self.samples_until_step += self.period_samples();
+            if self.samples_until_step < 0.0 {
+                self.samples_until_step = 0.0;
+            }
+        }
+        self.samples_until_step -= 1.0;
+        self.value
+    }
+
+    /// Fills a modulation buffer with stepped sample-and-hold values without allocating.
+    pub fn fill_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.next_sample();
+        }
     }
 }
 
