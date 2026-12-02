@@ -1,6 +1,6 @@
 //! Zero-allocation no_std damped feedback comb filter.
 
-use crate::math::clamp_f32;
+use crate::math::{abs_f32, clamp_f32};
 
 const MIN_DELAY_SAMPLES: f32 = 1.0;
 const MIN_FEEDBACK: f32 = -0.995;
@@ -18,6 +18,24 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     } else {
         clamped
     }
+}
+
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && abs_f32(sample) >= 1e-30 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn read_interpolated<const N: usize>(buf: &[f32; N], write_idx: usize, delay: f32) -> f32 {
+    let off0 = (delay as usize).min(N - 1);
+    let frac = clamp_f32(delay - (off0 as f32), 0.0, 1.0);
+    let s0 = buf[(write_idx + N - off0) % N];
+    let s1 = buf[(write_idx + N - (off0 + 1).min(N - 1)) % N];
+    s0 + (s1 - s0) * frac
 }
 
 #[inline]
@@ -94,6 +112,32 @@ impl<const N: usize> CombFilter<N> {
         self.buffer.fill(0.0);
         self.write_idx = 0;
         self.filter_store = 0.0;
+    }
+
+    /// Processes a single mono audio sample through the damped comb filter without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = sanitize_sample(input);
+        if N == 0 {
+            return 0.0;
+        }
+        let delayed = if N == 1 {
+            self.buffer[0]
+        } else {
+            read_interpolated(&self.buffer, self.write_idx, self.delay_samples)
+        };
+        let keep = 1.0 - self.damping;
+        self.filter_store = sanitize_sample(delayed * keep + self.filter_store * self.damping);
+        self.buffer[self.write_idx] = sanitize_sample(x + self.filter_store * self.feedback);
+        self.write_idx = (self.write_idx + 1) % N;
+        delayed
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
