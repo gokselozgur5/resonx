@@ -6,6 +6,7 @@ const DEFAULT_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const DEFAULT_GAIN: f32 = 1.0;
 const MIN_GAIN: f32 = 0.0;
 const MAX_GAIN: f32 = 2.0;
+const PINK_SCALE: f32 = 0.11;
 
 #[inline]
 fn sanitize_seed(seed: u64) -> u64 {
@@ -28,6 +29,18 @@ fn sanitize_gain(gain: f32) -> f32 {
     } else {
         clamped
     }
+}
+
+#[inline]
+fn xorshift64star_bipolar(state: &mut u64) -> f32 {
+    let mut x = *state;
+    x ^= x >> 12;
+    x ^= x << 25;
+    x ^= x >> 27;
+    *state = x;
+    let mixed = x.wrapping_mul(0x2545_F491_4F6C_DD1D);
+    let unit = ((mixed >> 40) as f32) * (1.0 / 8_388_608.0);
+    clamp_f32(unit - 1.0, -1.0, 1.0)
 }
 
 /// Zero-allocation deterministic Paul Kellet 7-stage pink noise generator.
@@ -94,6 +107,34 @@ impl PinkNoise {
         self.b4 = 0.0;
         self.b5 = 0.0;
         self.b6 = 0.0;
+    }
+
+    /// Generates the next -3 dB/octave pink noise sample scaled cleanly into `[-1.0, 1.0]`.
+    #[inline]
+    pub fn next_sample(&mut self) -> f32 {
+        let white = xorshift64star_bipolar(&mut self.rng_state);
+        self.b0 = 0.99886 * self.b0 + white * 0.0555179;
+        self.b1 = 0.99332 * self.b1 + white * 0.0750759;
+        self.b2 = 0.96900 * self.b2 + white * 0.153852;
+        self.b3 = 0.86650 * self.b3 + white * 0.3104856;
+        self.b4 = 0.55000 * self.b4 + white * 0.5329522;
+        self.b5 = -0.7616 * self.b5 - white * 0.0168980;
+        let pink =
+            self.b0 + self.b1 + self.b2 + self.b3 + self.b4 + self.b5 + self.b6 + white * 0.5362;
+        self.b6 = white * 0.115926;
+        let out = clamp_f32(pink * PINK_SCALE * self.gain, -1.0, 1.0);
+        if out == 0.0 {
+            0.0
+        } else {
+            out
+        }
+    }
+
+    /// Fills `block` with consecutive pink noise samples without allocating.
+    pub fn fill_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.next_sample();
+        }
     }
 }
 
