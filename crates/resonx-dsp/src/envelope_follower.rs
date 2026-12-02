@@ -124,3 +124,41 @@ impl Default for EnvelopeFollower {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::EnvelopeFollower as E;
+
+    fn check(e: &mut E, set: fn(&mut E, f32), get: fn(&E) -> f32, lo: f32, hi: f32, def: f32) {
+        for (v, exp) in [
+            (lo - 10.0, lo),
+            (f32::NEG_INFINITY, lo),
+            (hi + 10.0, hi),
+            (f32::INFINITY, hi),
+            (f32::NAN, def),
+        ] {
+            set(e, v);
+            assert_eq!(get(e), exp);
+        }
+    }
+
+    #[test]
+    fn test_envelope_follower_parameter_clamping_and_non_finite() {
+        let mut e = E::new(f32::NAN);
+        assert_eq!(e.sample_rate_hz(), 44_100.0);
+        assert_eq!(e, E::default());
+        assert_eq!(e.level(), 0.0);
+        assert_eq!(E::new(0.0).sample_rate_hz(), 1.0);
+        assert_eq!(E::new(500_000.0).sample_rate_hz(), 384_000.0);
+        check(
+            &mut e,
+            E::set_sample_rate_hz,
+            E::sample_rate_hz,
+            1.0,
+            384_000.0,
+            44_100.0,
+        );
+        check(&mut e, E::set_attack_ms, E::attack_ms, 0.05, 500.0, 5.0);
+        check(&mut e, E::set_release_ms, E::release_ms, 1.0, 2000.0, 50.0);
+    }
+}
