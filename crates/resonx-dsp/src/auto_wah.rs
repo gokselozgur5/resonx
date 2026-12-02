@@ -208,6 +208,42 @@ impl AutoWah {
     pub fn set_mix(&mut self, mix: f32) {
         self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
     }
+
+    /// Resets the envelope follower and filter integrator state without altering parameters.
+    pub fn reset(&mut self) {
+        self.env.reset();
+        self.ic1eq = 0.0;
+        self.ic2eq = 0.0;
+        self.update_cutoff();
+    }
+
+    /// Processes a single mono audio sample through the AutoWah filter without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = sanitize_sample(input);
+        let level = self.env.process_sample(x);
+        self.cutoff_hz =
+            compute_cutoff_hz(self.min_freq_hz, self.max_freq_hz, self.sensitivity, level);
+        let (a1, a2, a3, k) = svf_coeffs(self.cutoff_hz, self.q, self.sample_rate_hz);
+        let v3 = x - self.ic2eq;
+        let v1 = a1 * self.ic1eq + a2 * v3;
+        let v2 = self.ic2eq + a2 * self.ic1eq + a3 * v3;
+        self.ic1eq = sanitize_sample(2.0 * v1 - self.ic1eq);
+        self.ic2eq = sanitize_sample(2.0 * v2 - self.ic2eq);
+        let wet = sanitize_sample(k * v1);
+        if self.mix == 0.0 {
+            x
+        } else {
+            sanitize_sample(x * (1.0 - self.mix) + wet * self.mix)
+        }
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
+    }
 }
 
 impl Default for AutoWah {
