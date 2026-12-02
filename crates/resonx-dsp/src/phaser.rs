@@ -229,6 +229,20 @@ impl Default for Phaser {
 #[cfg(test)]
 mod tests {
     use super::Phaser;
+    use crate::math::{fast_sin, TAU};
+
+    fn tone_energy(p: &mut Phaser, freq_hz: f32, warmup: usize, measure: usize) -> f32 {
+        let step = TAU * freq_hz / p.sample_rate_hz();
+        for n in 0..warmup {
+            let _ = p.process_sample(fast_sin(n as f32 * step));
+        }
+        let mut acc = 0.0_f32;
+        for n in warmup..(warmup + measure) {
+            let y = p.process_sample(fast_sin(n as f32 * step));
+            acc += y * y;
+        }
+        acc / (measure as f32)
+    }
 
     type ParamCase = (fn(&mut Phaser, f32), fn(&Phaser) -> f32, [f32; 4]);
 
@@ -288,5 +302,38 @@ mod tests {
                 assert_eq!(get(&p).to_bits(), exp.to_bits());
             }
         }
+    }
+
+    #[test]
+    fn test_phaser_allpass_phase_and_notch_sweep() {
+        let mut p = Phaser::new(44_100.0);
+        p.set_min_freq_hz(1000.0);
+        p.set_max_freq_hz(1000.0);
+        p.set_feedback(0.0);
+        p.set_mix(0.5);
+        let notch_e = tone_energy(&mut p, 414.2, 2000, 1024);
+        p.reset();
+        let peak_e = tone_energy(&mut p, 1000.0, 2000, 1024);
+        assert!(notch_e < 0.002 && peak_e > 0.45);
+
+        p.set_min_freq_hz(300.0);
+        p.set_max_freq_hz(3000.0);
+        p.set_rate_hz(2.0);
+        p.reset();
+        let step = TAU * 600.0 / 44_100.0;
+        let (mut min_e, mut max_e) = (f32::MAX, 0.0_f32);
+        for blk in 0..86 {
+            let mut acc = 0.0_f32;
+            for k in 0..512 {
+                let y = p.process_sample(fast_sin(((blk * 512 + k) as f32) * step));
+                acc += y * y;
+            }
+            if blk >= 2 {
+                let e = acc / 512.0;
+                min_e = min_e.min(e);
+                max_e = max_e.max(e);
+            }
+        }
+        assert!(min_e < 0.03 && max_e > min_e * 10.0);
     }
 }
