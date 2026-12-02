@@ -1,6 +1,7 @@
 //! Deterministic zero-allocation polyphonic DSP engine.
 #![cfg_attr(not(feature = "std"), no_std)]
 
+pub mod allpass;
 pub mod auto_pan;
 pub mod bitcrusher;
 pub mod chorus;
@@ -35,6 +36,7 @@ pub mod transient_shaper;
 pub mod tremolo;
 pub mod wavefolder;
 
+pub use allpass::BiquadAllpass;
 pub use auto_pan::AutoPan;
 pub use bitcrusher::BitCrusher;
 pub use chorus::StereoChorus;
