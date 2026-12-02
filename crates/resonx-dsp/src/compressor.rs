@@ -34,19 +34,24 @@ pub struct Compressor {
     release_ms: f32,
     makeup_db: f32,
     gain_reduction_db: f32,
+    attack_coeff: f32,
+    release_coeff: f32,
 }
 
 impl Compressor {
     /// Creates a compressor with bus defaults at `sample_rate_hz`.
     pub fn new(sample_rate_hz: f32) -> Self {
+        let sr = sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ);
         Self {
-            sample_rate_hz: sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ),
+            sample_rate_hz: sr,
             threshold_db: DEFAULT_THRESHOLD_DB,
             ratio: DEFAULT_RATIO,
             attack_ms: DEFAULT_ATTACK_MS,
             release_ms: DEFAULT_RELEASE_MS,
             makeup_db: DEFAULT_MAKEUP_DB,
             gain_reduction_db: 0.0,
+            attack_coeff: time_coeff(DEFAULT_ATTACK_MS, sr),
+            release_coeff: time_coeff(DEFAULT_RELEASE_MS, sr),
         }
     }
 
@@ -89,6 +94,8 @@ impl Compressor {
     pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
         self.sample_rate_hz =
             sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ);
+        self.attack_coeff = time_coeff(self.attack_ms, self.sample_rate_hz);
+        self.release_coeff = time_coeff(self.release_ms, self.sample_rate_hz);
     }
 
     /// Sets threshold clamped to `-60.0..=0.0` dB, defaulting on `NaN`.
@@ -104,11 +111,13 @@ impl Compressor {
     /// Sets attack time clamped to `0.1..=200.0` ms, defaulting on `NaN`.
     pub fn set_attack_ms(&mut self, attack_ms: f32) {
         self.attack_ms = sanitize_param(attack_ms, 0.1, 200.0, DEFAULT_ATTACK_MS);
+        self.attack_coeff = time_coeff(self.attack_ms, self.sample_rate_hz);
     }
 
     /// Sets release time clamped to `5.0..=2000.0` ms, defaulting on `NaN`.
     pub fn set_release_ms(&mut self, release_ms: f32) {
         self.release_ms = sanitize_param(release_ms, 5.0, 2000.0, DEFAULT_RELEASE_MS);
+        self.release_coeff = time_coeff(self.release_ms, self.sample_rate_hz);
     }
 
     /// Sets makeup gain clamped to `-12.0..=24.0` dB, defaulting on `NaN`.
@@ -132,9 +141,9 @@ impl Compressor {
             0.0
         };
         let coeff = if target_gr_db > self.gain_reduction_db {
-            time_coeff(self.attack_ms, self.sample_rate_hz)
+            self.attack_coeff
         } else {
-            time_coeff(self.release_ms, self.sample_rate_hz)
+            self.release_coeff
         };
         self.gain_reduction_db = coeff * self.gain_reduction_db + (1.0 - coeff) * target_gr_db;
         if self.gain_reduction_db < 1e-6 && target_gr_db == 0.0 {
