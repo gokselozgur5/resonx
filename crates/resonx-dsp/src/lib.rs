@@ -23,6 +23,7 @@ pub mod slew_limiter;
 pub mod stereo_width;
 pub mod synth;
 pub mod tremolo;
+pub mod wavefolder;
 
 pub use auto_pan::AutoPan;
 pub use bitcrusher::BitCrusher;
@@ -40,3 +41,4 @@ pub use sample_and_hold::SampleAndHold;
 pub use slew_limiter::SlewLimiter;
 pub use stereo_width::StereoWidth;
 pub use tremolo::StereoTremolo;
+pub use wavefolder::Wavefolder;
