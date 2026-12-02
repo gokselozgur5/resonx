@@ -34,6 +34,41 @@ impl Compressor {
             gain_reduction_db: 0.0,
         }
     }
+
+    /// Returns the configured sample rate in Hertz.
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the compression threshold in decibels (`-60.0..=0.0`).
+    pub fn threshold_db(&self) -> f32 {
+        self.threshold_db
+    }
+
+    /// Returns the compression ratio (`1.0..=20.0`).
+    pub fn ratio(&self) -> f32 {
+        self.ratio
+    }
+
+    /// Returns the attack time constant in milliseconds (`0.1..=200.0`).
+    pub fn attack_ms(&self) -> f32 {
+        self.attack_ms
+    }
+
+    /// Returns the release time constant in milliseconds (`5.0..=2000.0`).
+    pub fn release_ms(&self) -> f32 {
+        self.release_ms
+    }
+
+    /// Returns the output makeup gain in decibels (`-12.0..=24.0`).
+    pub fn makeup_db(&self) -> f32 {
+        self.makeup_db
+    }
+
+    /// Returns the current gain reduction amount in decibels (non-negative).
+    pub fn gain_reduction_db(&self) -> f32 {
+        self.gain_reduction_db
+    }
 }
 
 impl Default for Compressor {
