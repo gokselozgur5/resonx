@@ -6,6 +6,8 @@ const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
 const MAX_SAMPLE_RATE_HZ: f32 = 384_000.0;
 const DEFAULT_FREQ_HZ: f32 = 1_000.0;
+const MIN_FREQ_HZ: f32 = 20.0;
+const MAX_FREQ_HZ: f32 = 20_000.0;
 const DEFAULT_SLOPE: f32 = 1.0;
 const DEFAULT_GAIN_DB: f32 = 0.0;
 
@@ -140,6 +142,40 @@ impl ShelfFilter {
     /// Returns the shelf boost or cut gain in decibels (`-24.0..=24.0`).
     pub fn gain_db(&self) -> f32 {
         self.gain_db
+    }
+
+    #[inline]
+    fn update_coeffs(&mut self) {
+        (self.b0, self.b1, self.b2, self.a1, self.a2) = compute_coeffs(
+            self.mode,
+            self.sample_rate_hz,
+            self.freq_hz,
+            self.slope,
+            self.gain_db,
+        );
+    }
+
+    /// Sets the shelf orientation (`Low` or `High`) and updates filter coefficients.
+    pub fn set_mode(&mut self, mode: ShelfMode) {
+        self.mode = mode;
+        self.update_coeffs();
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        self.update_coeffs();
+    }
+
+    /// Sets shelf corner frequency clamped to `20.0..=20000.0` Hz, defaulting on `NaN`.
+    pub fn set_freq_hz(&mut self, freq_hz: f32) {
+        self.freq_hz = sanitize_param(freq_hz, MIN_FREQ_HZ, MAX_FREQ_HZ, DEFAULT_FREQ_HZ);
+        self.update_coeffs();
     }
 }
 
