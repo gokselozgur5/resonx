@@ -221,3 +221,44 @@ impl Default for StereoReverb {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_stereo_reverb_parameter_clamping_and_non_finite() {
+        let mut reverb = StereoReverb::default();
+        assert_eq!(reverb.room_size(), 0.75);
+        assert_eq!(reverb.damping(), 0.25);
+        assert_eq!(reverb.mix(), 0.3);
+
+        reverb.set_room_size(-0.5);
+        assert_eq!(reverb.room_size(), 0.0);
+        reverb.set_room_size(1.5);
+        assert_eq!(reverb.room_size(), 0.98);
+        reverb.set_room_size(f32::INFINITY);
+        assert_eq!(reverb.room_size(), 0.98);
+        reverb.set_room_size(f32::NEG_INFINITY);
+        assert_eq!(reverb.room_size(), 0.0);
+        reverb.set_room_size(f32::NAN);
+        assert_eq!(reverb.room_size(), 0.75);
+
+        reverb.set_damping(-1.0);
+        assert_eq!(reverb.damping(), 0.0);
+        reverb.set_damping(f32::INFINITY);
+        assert_eq!(reverb.damping(), 1.0);
+        reverb.set_damping(f32::NAN);
+        assert_eq!(reverb.damping(), 0.25);
+
+        reverb.set_mix(-0.2);
+        assert_eq!(reverb.mix(), 0.0);
+        reverb.set_mix(f32::INFINITY);
+        assert_eq!(reverb.mix(), 1.0);
+        reverb.set_mix(f32::NAN);
+        assert_eq!(reverb.mix(), 0.3);
+
+        let (l, r) = reverb.process_frame(f32::NAN, f32::INFINITY);
+        assert_eq!((l, r), (0.0, 0.0));
+    }
+}
