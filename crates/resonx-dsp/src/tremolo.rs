@@ -154,6 +154,7 @@ impl Default for StereoTremolo {
 #[cfg(test)]
 mod tests {
     use super::StereoTremolo;
+    use crate::math::abs_f32;
 
     #[test]
     fn test_stereo_tremolo_sample_rate_and_rate_clamping() {
@@ -218,5 +219,37 @@ mod tests {
             t.set_stereo_phase_deg(v);
             assert_eq!(t.stereo_phase_deg(), exp);
         }
+    }
+
+    #[test]
+    fn test_stereo_tremolo_depth_unity_and_envelope() {
+        let mut unity = StereoTremolo::new(8.0);
+        unity.set_rate_hz(2.0);
+        unity.set_depth(0.0);
+        unity.set_stereo_phase_deg(180.0);
+        for _ in 0..8 {
+            assert_eq!(unity.process_frame(0.65, -0.35), (0.65, -0.35));
+        }
+
+        let mut full = StereoTremolo::new(8.0);
+        full.set_rate_hz(2.0);
+        full.set_depth(1.0);
+        for exp in [0.5, 1.0, 0.5, 0.0, 0.5] {
+            let (l, r) = full.process_frame(1.0, -1.0);
+            assert!(abs_f32(l - exp) < 1e-4, "expected L={exp}, got {l}");
+            assert!(abs_f32(r + exp) < 1e-4, "expected R=-{exp}, got {r}");
+        }
+
+        let mut half = StereoTremolo::new(64.0);
+        half.set_rate_hz(2.0);
+        half.set_depth(0.5);
+        let (mut min_g, mut max_g) = (2.0_f32, 0.0_f32);
+        for _ in 0..32 {
+            let (l, _) = half.process_frame(1.0, 1.0);
+            assert!((0.5 - 1e-4..=1.0 + 1e-4).contains(&l));
+            min_g = min_g.min(l);
+            max_g = max_g.max(l);
+        }
+        assert!(min_g < 0.501 && max_g > 0.999);
     }
 }
