@@ -3,6 +3,7 @@
 
 pub mod allpass;
 pub mod auto_pan;
+pub mod auto_wah;
 pub mod bitcrusher;
 pub mod brown_noise;
 pub mod chorus;
@@ -43,6 +44,7 @@ pub mod white_noise;
 
 pub use allpass::BiquadAllpass;
 pub use auto_pan::AutoPan;
+pub use auto_wah::AutoWah;
 pub use bitcrusher::BitCrusher;
 pub use brown_noise::BrownNoise;
 pub use chorus::StereoChorus;
