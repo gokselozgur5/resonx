@@ -50,4 +50,40 @@ impl Phaser {
             mix: DEFAULT_MIX,
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the LFO modulation rate in Hertz (`0.05..=10.0`).
+    pub fn rate_hz(&self) -> f32 {
+        self.rate_hz
+    }
+
+    /// Returns the minimum sweep frequency in Hertz (`100.0..=4000.0`).
+    pub fn min_freq_hz(&self) -> f32 {
+        self.min_freq_hz
+    }
+
+    /// Returns the maximum sweep frequency in Hertz (`200.0..=12000.0`).
+    pub fn max_freq_hz(&self) -> f32 {
+        self.max_freq_hz
+    }
+
+    /// Returns the allpass feedback gain in `-0.9..=0.9`.
+    pub fn feedback(&self) -> f32 {
+        self.feedback
+    }
+
+    /// Returns the dry/wet mix ratio in `0.0..=1.0`.
+    pub fn mix(&self) -> f32 {
+        self.mix
+    }
+}
+
+impl Default for Phaser {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
 }
