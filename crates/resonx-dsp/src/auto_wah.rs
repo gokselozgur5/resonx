@@ -255,7 +255,7 @@ impl Default for AutoWah {
 #[cfg(test)]
 mod tests {
     use super::AutoWah;
-    use crate::math::{fast_sin, TAU};
+    use crate::math::{abs_f32, fast_sin, TAU};
 
     fn check_param(
         aw: &mut AutoWah,
@@ -364,5 +364,38 @@ mod tests {
             let _ = aw.process_sample(0.0);
         }
         assert!(aw.cutoff_hz() < 305.0 && aw.envelope() < 0.01);
+    }
+
+    #[test]
+    fn test_auto_wah_q_selectivity_sensitivity_and_mix() {
+        let mut aw = AutoWah::new(48_000.0);
+        aw.set_min_freq_hz(400.0);
+        aw.set_max_freq_hz(4_000.0);
+        aw.set_sensitivity(0.0);
+        aw.set_q(0.8);
+        let lo_q_center = tone_ratio(&mut aw, 400.0, 0.8);
+        assert_eq!(aw.cutoff_hz(), 400.0);
+        aw.reset();
+        let lo_q_off = tone_ratio(&mut aw, 1_600.0, 0.8);
+
+        aw.set_q(10.0);
+        aw.reset();
+        let hi_q_center = tone_ratio(&mut aw, 400.0, 0.8);
+        aw.reset();
+        let hi_q_off = tone_ratio(&mut aw, 1_600.0, 0.8);
+        assert!(lo_q_center > 0.9 && hi_q_center > 0.9);
+        assert!(hi_q_off < lo_q_off * 0.05 && hi_q_off < 0.01);
+
+        let mut dry = aw;
+        dry.set_mix(0.0);
+        let mut half = aw;
+        half.set_mix(0.5);
+        for s in [0.4, -0.65, 0.2, -0.1] {
+            let d = dry.process_sample(s);
+            let w = aw.process_sample(s);
+            let h = half.process_sample(s);
+            assert_eq!(d.to_bits(), s.to_bits());
+            assert!(abs_f32(h - 0.5 * (d + w)) < 1e-6);
+        }
     }
 }
