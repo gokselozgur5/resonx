@@ -1,6 +1,6 @@
 //! Zero-allocation no_std constant-power stereo LFO auto-panner.
 
-use crate::math::clamp_f32;
+use crate::math::{clamp_f32, fast_cos, fast_sin, FloatExt, HALF_PI, TAU};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const DEFAULT_RATE_HZ: f32 = 1.0;
@@ -17,6 +17,24 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
 #[inline]
 fn sanitize_sample_rate(sample_rate_hz: f32) -> f32 {
     sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ)
+}
+
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && sample != 0.0 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn normalize_zero(sample: f32) -> f32 {
+    if sample == 0.0 {
+        0.0
+    } else {
+        sample
+    }
 }
 
 /// Zero-allocation constant-power stereo auto-panner modulated by a sine LFO.
@@ -84,6 +102,35 @@ impl AutoPan {
     /// Sets center pan position clamped to `-1.0..=1.0`, defaulting on `NaN`.
     pub fn set_center_pan(&mut self, center_pan: f32) {
         self.center_pan = sanitize_param(center_pan, -1.0, 1.0, DEFAULT_CENTER_PAN);
+    }
+
+    /// Resets LFO phase to zero without altering configured parameters.
+    pub fn reset(&mut self) {
+        self.lfo_phase = 0.0;
+    }
+
+    /// Processes a single stereo frame using constant-power panning without allocating.
+    #[inline]
+    pub fn process_frame(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let in_l = sanitize_sample(left);
+        let in_r = sanitize_sample(right);
+        let lfo = fast_sin(self.lfo_phase * TAU);
+        let pan = clamp_f32(self.center_pan + self.depth * lfo, -1.0, 1.0);
+        let theta = (pan + 1.0) * 0.5 * HALF_PI;
+        let gain_l = clamp_f32(fast_cos(theta), 0.0, 1.0);
+        let gain_r = clamp_f32(fast_sin(theta), 0.0, 1.0);
+        self.lfo_phase += self.phase_inc;
+        if self.lfo_phase >= 1.0 {
+            self.lfo_phase -= self.lfo_phase.floor_approx();
+        }
+        (normalize_zero(in_l * gain_l), normalize_zero(in_r * gain_r))
+    }
+
+    /// Processes stereo audio buffers in place without allocating.
+    pub fn process_block(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            (*l, *r) = self.process_frame(*l, *r);
+        }
     }
 }
 
