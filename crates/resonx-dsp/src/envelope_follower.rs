@@ -1,6 +1,6 @@
 //! Zero-allocation no_std peak envelope follower.
 
-use crate::math::{clamp_f32, fast_exp2};
+use crate::math::{abs_f32, clamp_f32, fast_exp2};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const DEFAULT_ATTACK_MS: f32 = 5.0;
@@ -80,6 +80,42 @@ impl EnvelopeFollower {
     pub fn set_release_ms(&mut self, release_ms: f32) {
         self.release_ms = sanitize_param(release_ms, 1.0, 2000.0, DEFAULT_RELEASE_MS);
         self.release_coeff = time_coeff(self.release_ms, self.sample_rate_hz);
+    }
+
+    /// Resets the tracked envelope level to zero without altering parameters.
+    pub fn reset(&mut self) {
+        self.level = 0.0;
+    }
+
+    /// Processes a single mono audio sample and returns the tracked envelope level.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let rect = if input.is_finite() {
+            abs_f32(input)
+        } else {
+            0.0
+        };
+        let coeff = if rect > self.level {
+            self.attack_coeff
+        } else {
+            self.release_coeff
+        };
+        let next = coeff * self.level + (1.0 - coeff) * rect;
+        self.level = if !next.is_finite() {
+            rect
+        } else if rect == 0.0 && next < 1e-6 {
+            0.0
+        } else {
+            next
+        };
+        self.level
+    }
+
+    /// Processes a mono audio buffer in place with envelope levels without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
