@@ -28,6 +28,7 @@ pub mod stereo_width;
 pub mod sub_octave;
 pub mod synth;
 pub mod tilt_eq;
+pub mod transient_shaper;
 pub mod tremolo;
 pub mod wavefolder;
 
@@ -52,5 +53,6 @@ pub use slew_limiter::SlewLimiter;
 pub use stereo_width::StereoWidth;
 pub use sub_octave::SubOctave;
 pub use tilt_eq::TiltEq;
+pub use transient_shaper::TransientShaper;
 pub use tremolo::StereoTremolo;
 pub use wavefolder::Wavefolder;

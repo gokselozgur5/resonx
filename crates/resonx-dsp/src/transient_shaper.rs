@@ -1,0 +1,42 @@
+//! Zero-allocation no_std dual-envelope transient shaper.
+
+use crate::envelope_follower::EnvelopeFollower;
+use crate::math::{abs_f32, clamp_f32, db_to_linear};
+
+const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
+const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
+const MAX_SAMPLE_RATE_HZ: f32 = 384_000.0;
+const FAST_ATTACK_MS: f32 = 0.5;
+const FAST_RELEASE_MS: f32 = 10.0;
+const SLOW_ATTACK_MS: f32 = 12.0;
+const SLOW_RELEASE_MS: f32 = 200.0;
+const MAX_GAIN_DB: f32 = 15.0;
+
+#[inline]
+fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    let clamped = clamp_f32(if value.is_nan() { fallback } else { value }, min, max);
+    if clamped == 0.0 {
+        0.0
+    } else {
+        clamped
+    }
+}
+
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && abs_f32(sample) >= 1e-30 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+/// Zero-allocation dual-envelope transient shaper with attack and sustain controls.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TransientShaper {
+    sample_rate_hz: f32,
+    attack: f32,
+    sustain: f32,
+    fast_env: EnvelopeFollower,
+    slow_env: EnvelopeFollower,
+}
