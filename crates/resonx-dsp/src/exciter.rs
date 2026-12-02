@@ -96,6 +96,38 @@ impl HarmonicExciter {
         self.prev_sat = 0.0;
         self.prev_dc = 0.0;
     }
+
+    #[inline]
+    fn update_coeffs(&mut self) {
+        (self.hp_k, self.hp_p) = compute_hpf_coeffs(self.sample_rate_hz, self.cutoff_hz);
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        self.update_coeffs();
+    }
+
+    /// Sets high-pass cutoff frequency clamped to `1000.0..=12000.0` Hz, defaulting on `NaN`.
+    pub fn set_cutoff_hz(&mut self, cutoff_hz: f32) {
+        self.cutoff_hz = sanitize_param(cutoff_hz, MIN_CUTOFF_HZ, MAX_CUTOFF_HZ, DEFAULT_CUTOFF_HZ);
+        self.update_coeffs();
+    }
+
+    /// Sets saturation drive clamped to `1.0..=8.0`, defaulting to `2.5` on `NaN`.
+    pub fn set_drive(&mut self, drive: f32) {
+        self.drive = sanitize_param(drive, MIN_DRIVE, MAX_DRIVE, DEFAULT_DRIVE);
+    }
+
+    /// Sets additive harmonic blend clamped to `0.0..=1.0`, defaulting to `0.3` on `NaN`.
+    pub fn set_mix(&mut self, mix: f32) {
+        self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
+    }
 }
 
 impl Default for HarmonicExciter {
