@@ -22,6 +22,48 @@ const DEFAULT_MIX: f32 = 1.0;
 const ENV_ATTACK_MS: f32 = 5.0;
 const ENV_RELEASE_MS: f32 = 80.0;
 
+#[inline]
+fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    let clamped = clamp_f32(if value.is_nan() { fallback } else { value }, min, max);
+    if clamped == 0.0 {
+        0.0
+    } else {
+        clamped
+    }
+}
+
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && abs_f32(sample) >= 1e-30 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn compute_cutoff_hz(min_freq_hz: f32, max_freq_hz: f32, sensitivity: f32, level: f32) -> f32 {
+    let (lo, hi) = (min_freq_hz.min(max_freq_hz), min_freq_hz.max(max_freq_hz));
+    let mod_amt = clamp_f32(level * sensitivity, 0.0, 1.0);
+    if lo == hi || mod_amt == 0.0 {
+        return lo;
+    }
+    clamp_f32(lo * fast_exp2(mod_amt * fast_log2(hi / lo)), lo, hi)
+}
+
+#[inline]
+fn svf_coeffs(cutoff_hz: f32, q: f32, sample_rate_hz: f32) -> (f32, f32, f32, f32) {
+    let nyquist_cap = sample_rate_hz * 0.45;
+    let eff_freq = clamp_f32(cutoff_hz, nyquist_cap.min(1.0), nyquist_cap);
+    let angle = PI * eff_freq / sample_rate_hz;
+    let cos_a = fast_cos(angle);
+    let g = fast_sin(angle) / if cos_a > 1e-4 { cos_a } else { 1e-4 };
+    let k = 1.0 / q;
+    let a1 = 1.0 / (1.0 + g * (g + k));
+    let a2 = g * a1;
+    (a1, a2, g * a2, k)
+}
+
 /// Zero-allocation envelope-following resonant bandpass AutoWah filter.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AutoWah {
