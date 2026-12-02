@@ -135,6 +135,7 @@ impl Default for SlewLimiter {
 #[cfg(test)]
 mod tests {
     use super::SlewLimiter as S;
+    use crate::math::abs_f32;
 
     fn check(s: &mut S, set: fn(&mut S, f32), get: fn(&S) -> f32, (lo, hi, def): (f32, f32, f32)) {
         for (v, exp) in [
@@ -179,5 +180,42 @@ mod tests {
         s.set_fall_time_ms(-0.0);
         assert_eq!(s.rise_time_ms().to_bits(), 0);
         assert_eq!(s.fall_time_ms().to_bits(), 0);
+    }
+
+    #[test]
+    fn test_slew_limiter_symmetric_and_asymmetric_rates() {
+        let mut sym = S::new(1_000.0);
+        for i in 1..=5 {
+            let out = sym.process_sample(1.0);
+            assert!(abs_f32(out - (i as f32) * 0.1) < 1e-5);
+        }
+        for _ in 0..5 {
+            sym.process_sample(1.0);
+        }
+        assert_eq!(sym.value(), 1.0);
+        for _ in 0..5 {
+            sym.process_sample(0.0);
+        }
+        assert!(abs_f32(sym.value() - 0.5) < 1e-5);
+
+        let mut asym = S::new(1_000.0);
+        asym.set_rise_time_ms(5.0);
+        asym.set_fall_time_ms(20.0);
+        for _ in 0..5 {
+            asym.process_sample(1.0);
+        }
+        assert_eq!(asym.value(), 1.0);
+        for _ in 0..5 {
+            asym.process_sample(-0.5);
+        }
+        assert!(abs_f32(asym.value() - 0.75) < 1e-5);
+
+        let mut hi_sr = S::new(2_000.0);
+        for _ in 0..10 {
+            hi_sr.process_sample(1.0);
+        }
+        assert!(abs_f32(hi_sr.value() - 0.5) < 1e-5);
+        hi_sr.set_sample_rate_hz(1_000.0);
+        assert!(abs_f32(hi_sr.process_sample(1.0) - 0.6) < 1e-5);
     }
 }
