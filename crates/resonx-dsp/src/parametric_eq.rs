@@ -25,6 +25,15 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     }
 }
 
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && abs_f32(sample) >= 1e-30 {
+        sample
+    } else {
+        0.0
+    }
+}
+
 /// Zero-allocation peaking parametric EQ biquad band (Audio EQ Cookbook).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ParametricBand {
@@ -151,6 +160,28 @@ impl ParametricBand {
     pub fn reset(&mut self) {
         self.z1 = 0.0;
         self.z2 = 0.0;
+    }
+
+    /// Processes a single mono audio sample through the peaking EQ without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = sanitize_sample(input);
+        if self.gain_db == 0.0 {
+            self.z1 = 0.0;
+            self.z2 = 0.0;
+            return x;
+        }
+        let y = sanitize_sample(self.b0 * x + self.z1);
+        self.z1 = sanitize_sample(self.b1 * x - self.a1 * y + self.z2);
+        self.z2 = sanitize_sample(self.b2 * x - self.a2 * y);
+        y
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
