@@ -362,4 +362,32 @@ mod tests {
         assert!(measure_peak(0.85, 0.25) > 4.0);
         assert!(measure_peak(-0.85, 0.25) < 0.65 && measure_peak(-0.85, 0.125) > 4.0);
     }
+
+    #[test]
+    fn test_stereo_flanger_stereo_lfo_spread_and_subsample_feedback() {
+        let mut sub = StereoFlanger::<8>::new(1_000.0);
+        sub.set_depth_samples(0.0);
+        sub.set_base_delay_samples(0.5);
+        sub.set_feedback(0.5);
+        sub.set_mix(1.0);
+        assert_eq!(sub.process_frame(1.0, 1.0), (0.5, 0.5));
+        assert_eq!(sub.process_frame(0.0, 0.0), (0.75, 0.75));
+        assert_eq!(sub.process_frame(0.0, 0.0), (0.375, 0.375));
+
+        let mut wide = StereoFlanger::<64>::new(1_000.0);
+        wide.set_rate_hz(5.0);
+        wide.set_base_delay_samples(16.0);
+        wide.set_depth_samples(8.0);
+        wide.set_feedback(0.6);
+        wide.set_mix(0.75);
+
+        let mut max_diff = 0.0_f32;
+        for i in 0..128 {
+            let mono = fast_sin(i as f32 * 0.25);
+            let (l, r) = wide.process_frame(mono, mono);
+            assert!(l.is_finite() && r.is_finite());
+            max_diff = max_diff.max(abs_f32(l - r));
+        }
+        assert!(max_diff > 0.05, "expected stereo spread, got {max_diff}");
+    }
 }
