@@ -6,6 +6,9 @@ const ALLPASS_FEEDBACK: f32 = 0.5;
 const STEREO_SPREAD: usize = 23;
 const COMB_TUNINGS: [usize; 4] = [1116, 1188, 1277, 1356];
 const ALLPASS_TUNINGS: [usize; 2] = [556, 441];
+const DEFAULT_ROOM_SIZE: f32 = 0.75;
+const DEFAULT_DAMPING: f32 = 0.25;
+const DEFAULT_MIX: f32 = 0.3;
 
 #[inline]
 fn sanitize_sample(sample: f32) -> f32 {
@@ -115,5 +118,34 @@ impl ReverbChannel {
             out = allpass.process(out);
         }
         out
+    }
+}
+
+/// Fixed-capacity zero-allocation stereo Schroeder/Freeverb reverb processor.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StereoReverb {
+    left: ReverbChannel,
+    right: ReverbChannel,
+    room_size: f32,
+    damping: f32,
+    mix: f32,
+}
+
+impl StereoReverb {
+    /// Creates a stereo reverb with balanced room size, damping, and wet mix defaults.
+    pub fn new() -> Self {
+        Self {
+            left: ReverbChannel::new(0),
+            right: ReverbChannel::new(STEREO_SPREAD),
+            room_size: DEFAULT_ROOM_SIZE,
+            damping: DEFAULT_DAMPING,
+            mix: DEFAULT_MIX,
+        }
+    }
+}
+
+impl Default for StereoReverb {
+    fn default() -> Self {
+        Self::new()
     }
 }
