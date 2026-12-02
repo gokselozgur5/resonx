@@ -221,4 +221,28 @@ mod tests {
             assert_eq!(sub.next_sample(), held);
         }
     }
+
+    #[test]
+    fn test_sample_and_hold_seed_determinism_and_bipolar_range() {
+        let mut a = SH::new(1_000.0, 0x1234_5678_9ABC_DEF0);
+        let mut b = SH::new(1_000.0, 0x1234_5678_9ABC_DEF0);
+        let mut c = SH::new(1_000.0, 0x0FED_CBA9_8765_4321);
+        a.set_rate_hz(100.0);
+        b.set_rate_hz(100.0);
+        c.set_rate_hz(100.0);
+
+        let (mut seen_pos, mut seen_neg, mut seen_diff) = (false, false, false);
+        for _ in 0..5_000 {
+            let va = a.next_sample();
+            let vb = b.next_sample();
+            let vc = c.next_sample();
+            assert_eq!(va, vb);
+            assert!(va.is_finite() && (-1.0..=1.0).contains(&va));
+            assert!(vc.is_finite() && (-1.0..=1.0).contains(&vc));
+            seen_pos |= va > 0.0;
+            seen_neg |= va < 0.0;
+            seen_diff |= va != vc;
+        }
+        assert!(seen_pos && seen_neg && seen_diff);
+    }
 }
