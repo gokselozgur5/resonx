@@ -130,3 +130,50 @@ impl Default for RingModulator {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::RingModulator;
+
+    #[test]
+    fn test_ring_modulator_parameter_clamping_and_non_finite() {
+        let mut r = RingModulator::new(f32::NAN);
+        assert_eq!(r, RingModulator::default());
+        assert_eq!(
+            (r.sample_rate_hz(), r.carrier_hz(), r.mix()),
+            (44_100.0, 440.0, 1.0)
+        );
+
+        for (sr, exp_sr, car, exp_car, mix, exp_mix) in [
+            (0.0, 1.0, 0.01, 0.1, -0.5, 0.0),
+            (
+                f32::NEG_INFINITY,
+                1.0,
+                f32::NEG_INFINITY,
+                0.1,
+                f32::NEG_INFINITY,
+                0.0,
+            ),
+            (500_000.0, 384_000.0, 30_000.0, 20_000.0, 2.0, 1.0),
+            (
+                f32::INFINITY,
+                384_000.0,
+                f32::INFINITY,
+                20_000.0,
+                f32::INFINITY,
+                1.0,
+            ),
+            (f32::NAN, 44_100.0, f32::NAN, 440.0, f32::NAN, 1.0),
+            (48_000.0, 48_000.0, 880.0, 880.0, 0.35, 0.35),
+        ] {
+            assert_eq!(RingModulator::new(sr).sample_rate_hz(), exp_sr);
+            r.set_sample_rate_hz(sr);
+            r.set_carrier_hz(car);
+            r.set_mix(mix);
+            assert_eq!(
+                (r.sample_rate_hz(), r.carrier_hz(), r.mix()),
+                (exp_sr, exp_car, exp_mix)
+            );
+        }
+    }
+}
