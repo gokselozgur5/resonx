@@ -1,6 +1,6 @@
 //! Zero-allocation no_std West-Coast wavefolder waveshaper.
 
-use crate::math::clamp_f32;
+use crate::math::{abs_f32, clamp_f32, FloatExt};
 
 const MIN_DRIVE: f32 = 1.0;
 const MAX_DRIVE: f32 = 10.0;
@@ -18,6 +18,20 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     } else {
         clamped
     }
+}
+
+#[inline]
+fn fold_triangle(u: f32) -> f32 {
+    if !u.is_finite() || abs_f32(u) > 1_000_000.0 {
+        return 0.0;
+    }
+    if abs_f32(u) <= 1.0 {
+        return if u == 0.0 { 0.0 } else { u };
+    }
+    let shifted = (u + 1.0) * 0.25;
+    let phase = shifted - shifted.floor_approx();
+    let folded = 1.0 - 4.0 * abs_f32(phase - 0.5);
+    clamp_f32(if folded == 0.0 { 0.0 } else { folded }, -1.0, 1.0)
 }
 
 /// Zero-allocation West-Coast triangle wavefolder with drive, symmetry, and mix.
@@ -71,6 +85,37 @@ impl Wavefolder {
     /// Sets dry/wet mix ratio clamped to `0.0..=1.0`, defaulting to `1.0` on `NaN`.
     pub fn set_mix(&mut self, mix: f32) {
         self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
+    }
+
+    /// Processes a single mono audio sample through the wavefolder without allocating.
+    #[inline]
+    pub fn process_sample(&self, input: f32) -> f32 {
+        if !input.is_finite() || input == 0.0 {
+            return 0.0;
+        }
+        let asym = if input >= 0.0 {
+            1.0 + self.symmetry
+        } else {
+            1.0 - self.symmetry
+        };
+        let wet = fold_triangle(input * self.drive * asym);
+        let out = if self.mix >= 1.0 {
+            wet
+        } else {
+            input * (1.0 - self.mix) + wet * self.mix
+        };
+        if out == 0.0 {
+            0.0
+        } else {
+            out
+        }
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
