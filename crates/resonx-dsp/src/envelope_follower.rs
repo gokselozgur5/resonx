@@ -224,4 +224,43 @@ mod tests {
         assert!(fast.level() < slow.level() && slow.level() < 1.0);
         assert!(hi_sr.level() > fast.level());
     }
+
+    #[test]
+    fn test_envelope_follower_zero_input_silence_and_finite_safety() {
+        let mut env = E::new(1_000.0);
+        env.set_attack_ms(0.05);
+        env.set_release_ms(5.0);
+        for s in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let out = env.process_sample(s);
+            assert_eq!(out.to_bits(), 0);
+            assert_eq!(env.level().to_bits(), 0);
+        }
+        assert!(env.process_sample(f32::MAX).is_finite());
+        for _ in 0..2000 {
+            let _ = env.process_sample(0.0);
+        }
+        assert_eq!(env.level(), 0.0);
+    }
+
+    #[test]
+    fn test_envelope_follower_reset_and_block_parity() {
+        let mut sample_env = E::new(48_000.0);
+        sample_env.set_attack_ms(2.0);
+        sample_env.set_release_ms(40.0);
+        let fresh = sample_env;
+        let mut block_env = sample_env;
+
+        let mut block = [0.0, 0.5, -0.5, 0.1, f32::NAN, f32::INFINITY, -0.2];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = sample_env.process_sample(*s);
+        }
+        block_env.process_block(&mut block);
+        assert_eq!(block, expected);
+        assert_eq!(block_env.level(), sample_env.level());
+
+        block_env.reset();
+        assert_eq!(block_env, fresh);
+        assert_eq!(block_env.level(), 0.0);
+    }
 }
