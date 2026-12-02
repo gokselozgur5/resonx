@@ -217,4 +217,29 @@ mod tests {
         assert_eq!(mid.process_sample(-0.0, -0.0).to_bits(), 0.0_f32.to_bits());
         assert_eq!(mid.process_sample(f32::MAX, f32::MAX), 0.0);
     }
+
+    #[test]
+    fn test_crossfader_process_block_parity_and_mismatched_lengths() {
+        let a = [0.8, -0.5, f32::NAN, 0.25, 0.9];
+        let b = [-0.2, 0.75, 0.4, f32::INFINITY, -0.3];
+        for (curve, pos) in [
+            (CrossfadeCurve::Linear, 0.35),
+            (CrossfadeCurve::EqualPower, 0.65),
+        ] {
+            let xf = Crossfader::with_curve(curve, pos);
+            let mut out = [0.0_f32; 5];
+            xf.process_block(&a, &b, &mut out);
+            for i in 0..a.len() {
+                assert_eq!(out[i].to_bits(), xf.process_sample(a[i], b[i]).to_bits());
+            }
+        }
+
+        let xf = Crossfader::with_curve(CrossfadeCurve::Linear, 0.5);
+        let mut short_out = [9.0_f32; 4];
+        xf.process_block(&a[..2], &b[..3], &mut short_out);
+        assert_eq!(short_out[0], xf.process_sample(a[0], b[0]));
+        assert_eq!(short_out[1], xf.process_sample(a[1], b[1]));
+        assert_eq!((short_out[2], short_out[3]), (9.0, 9.0));
+        xf.process_block(&[], &b, &mut short_out);
+    }
 }
