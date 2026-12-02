@@ -142,4 +142,32 @@ mod tests {
         limiter.set_mix(f32::NAN);
         assert_eq!(limiter.mix(), 1.0);
     }
+
+    #[test]
+    fn test_soft_limiter_zero_input_silence() {
+        let mut limiter = SoftLimiter::new();
+        limiter.set_drive(12.0);
+        limiter.set_ceiling(0.4);
+        limiter.set_mix(1.0);
+
+        assert_eq!(limiter.process_sample(0.0), 0.0);
+        assert_eq!(limiter.process_sample(-0.0), 0.0);
+    }
+
+    #[test]
+    fn test_soft_limiter_headroom_protection_and_non_finite_samples() {
+        let mut limiter = SoftLimiter::new();
+        limiter.set_drive(10.0);
+        limiter.set_ceiling(0.5);
+
+        for &sample in &[0.6, 5.0, 100.0, f32::MAX, f32::INFINITY] {
+            let out = limiter.process_sample(sample);
+            assert!(out.is_finite() && out > 0.0 && out <= 0.5);
+        }
+        for &sample in &[-0.6, -5.0, -100.0, f32::MIN, f32::NEG_INFINITY] {
+            let out = limiter.process_sample(sample);
+            assert!(out.is_finite() && (-0.5..0.0).contains(&out));
+        }
+        assert_eq!(limiter.process_sample(f32::NAN), 0.0);
+    }
 }
