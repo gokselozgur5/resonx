@@ -115,7 +115,7 @@ impl TransientShaper {
     pub fn process_sample(&mut self, input: f32) -> f32 {
         let x = sanitize_sample(input);
         let fast = self.fast_env.process_sample(x);
-        let slow = self.slow_env.process_sample(x);
+        let slow = self.slow_env.process_sample(fast);
         if x == 0.0 || (self.attack == 0.0 && self.sustain == 0.0) {
             return x;
         }
