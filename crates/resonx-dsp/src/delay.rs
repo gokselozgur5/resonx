@@ -35,6 +35,40 @@ impl<const N: usize> StereoDelay<N> {
             lp_right: 0.0,
         }
     }
+
+    /// Returns the active delay length in samples.
+    pub fn delay_samples(&self) -> usize {
+        self.delay_samples
+    }
+
+    /// Returns the feedback amount in `0.0..=0.98`.
+    pub fn feedback(&self) -> f32 {
+        self.feedback
+    }
+
+    /// Returns the stereo ping-pong cross-feed amount in `0.0..=1.0`.
+    pub fn cross_feed(&self) -> f32 {
+        self.cross_feed
+    }
+
+    /// Returns the feedback low-pass damping factor in `0.0..=1.0`.
+    pub fn damping(&self) -> f32 {
+        self.damping
+    }
+
+    /// Returns the dry/wet mix ratio in `0.0..=1.0`.
+    pub fn mix(&self) -> f32 {
+        self.mix
+    }
+
+    /// Clears delay buffers and damping state without altering parameters.
+    pub fn reset(&mut self) {
+        self.left_buf.fill(0.0);
+        self.right_buf.fill(0.0);
+        self.write_idx = 0;
+        self.lp_left = 0.0;
+        self.lp_right = 0.0;
+    }
 }
 
 impl<const N: usize> Default for StereoDelay<N> {
