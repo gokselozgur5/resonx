@@ -22,6 +22,15 @@ fn sanitize_position(position: f32) -> f32 {
 }
 
 #[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && sample != 0.0 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
 fn compute_gains(curve: CrossfadeCurve, position: f32) -> (f32, f32) {
     if position <= 0.0 {
         return (1.0, 0.0);
@@ -103,6 +112,21 @@ impl Crossfader {
     #[inline]
     fn update_gains(&mut self) {
         (self.gain_a, self.gain_b) = compute_gains(self.curve, self.position);
+    }
+
+    /// Crossfades a single pair of A/B samples without allocating (`NaN`/inf inputs become `0.0`).
+    #[inline]
+    pub fn process_sample(&self, a: f32, b: f32) -> f32 {
+        let in_a = sanitize_sample(a);
+        let in_b = sanitize_sample(b);
+        sanitize_sample(in_a * self.gain_a + in_b * self.gain_b)
+    }
+
+    /// Processes A/B input slices into `out` without allocating, up to the shortest slice length.
+    pub fn process_block(&self, a: &[f32], b: &[f32], out: &mut [f32]) {
+        for ((&sa, &sb), dst) in a.iter().zip(b.iter()).zip(out.iter_mut()) {
+            *dst = self.process_sample(sa, sb);
+        }
     }
 }
 
