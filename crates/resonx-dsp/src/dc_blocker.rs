@@ -167,4 +167,26 @@ mod tests {
         assert!(abs_f32(sum / 441.0) < 1e-2);
         assert!(peak > 0.49 && peak < 0.51);
     }
+
+    #[test]
+    fn test_dc_blocker_reset_and_block_parity() {
+        let mut sample_blocker = DcBlocker::with_pole(0.96);
+        let fresh = sample_blocker;
+        let mut block_blocker = sample_blocker;
+
+        let mut block = [0.0, 0.5, 0.5, -0.25, f32::NAN, f32::INFINITY, 0.1];
+        let mut expected = block;
+        for sample in &mut expected {
+            *sample = sample_blocker.process_sample(*sample);
+        }
+        block_blocker.process_block(&mut block);
+
+        assert_eq!(block, expected);
+        assert_eq!(block_blocker, sample_blocker);
+
+        block_blocker.reset();
+        assert_eq!(block_blocker, fresh);
+        assert_eq!(block_blocker.pole(), 0.96);
+        assert_eq!(block_blocker.process_sample(0.4), 0.4);
+    }
 }
