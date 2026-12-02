@@ -286,4 +286,47 @@ mod tests {
             assert!(abs_f32(b - 0.25 * a) < 1e-5);
         }
     }
+
+    #[test]
+    fn test_sub_octave_dry_sub_mixing_and_silence() {
+        let mut dry = SO::new(44_100.0);
+        dry.set_sub1_level(0.0);
+        dry.set_sub2_level(0.0);
+        let mut s1 = SO::new(44_100.0);
+        s1.set_dry_level(0.0);
+        s1.set_sub1_level(1.0);
+        s1.set_sub2_level(0.0);
+        let mut s2 = SO::new(44_100.0);
+        s2.set_dry_level(0.0);
+        s2.set_sub1_level(0.0);
+        s2.set_sub2_level(1.0);
+        let mut mix = SO::new(44_100.0);
+        mix.set_dry_level(0.8);
+        mix.set_sub1_level(0.5);
+        mix.set_sub2_level(0.25);
+        let mut muted = SO::new(44_100.0);
+        muted.set_dry_level(0.0);
+        muted.set_sub1_level(0.0);
+        muted.set_sub2_level(0.0);
+        for i in 0..512 {
+            let x = 0.7 * fast_sin(TAU * 441.0 * (i as f32) / 44_100.0);
+            let (yd, y1, y2, ym) = (
+                dry.process_sample(x),
+                s1.process_sample(x),
+                s2.process_sample(x),
+                mix.process_sample(x),
+            );
+            assert!(abs_f32(yd - x) < 1e-6);
+            assert!(abs_f32(ym - (0.8 * yd + 0.5 * y1 + 0.25 * y2)) < 1e-5);
+            assert_eq!(muted.process_sample(x).to_bits(), 0);
+        }
+
+        let mut z = SO::default();
+        for bad in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(z.process_sample(bad).to_bits(), 0);
+        }
+        assert_eq!(z, SO::default());
+        assert!(z.process_sample(f32::MAX).is_finite());
+        assert!(z.process_sample(-f32::MAX).is_finite());
+    }
 }
