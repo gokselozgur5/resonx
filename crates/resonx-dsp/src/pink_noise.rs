@@ -138,6 +138,12 @@ impl PinkNoise {
     }
 }
 
+impl Default for PinkNoise {
+    fn default() -> Self {
+        Self::new(DEFAULT_SEED)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{xorshift64star_bipolar, PinkNoise as PN, DEFAULT_SEED};
@@ -262,11 +268,5 @@ mod tests {
         let white_high = band_energy(&mut || xorshift64star_bipolar(&mut wh), high_bins);
         let (pink_ratio, white_ratio) = (pink_low / pink_high, white_low / white_high);
         assert!(pink_low > pink_high * 8.0 && pink_ratio > white_ratio * 4.0);
-    }
-}
-
-impl Default for PinkNoise {
-    fn default() -> Self {
-        Self::new(DEFAULT_SEED)
     }
 }
