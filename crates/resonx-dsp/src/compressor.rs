@@ -1,6 +1,6 @@
 //! Zero-allocation no_std dynamic range compressor.
 
-use crate::math::clamp_f32;
+use crate::math::{abs_f32, clamp_f32, db_to_linear, fast_exp2, linear_to_db};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const DEFAULT_THRESHOLD_DB: f32 = -18.0;
@@ -12,6 +12,16 @@ const DEFAULT_MAKEUP_DB: f32 = 0.0;
 #[inline]
 fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     clamp_f32(if value.is_nan() { fallback } else { value }, min, max)
+}
+
+#[inline]
+fn time_coeff(time_ms: f32, sample_rate_hz: f32) -> f32 {
+    let samples = (time_ms * 0.001) * sample_rate_hz;
+    clamp_f32(
+        fast_exp2(-core::f32::consts::LOG2_E / samples),
+        0.0,
+        0.999_999_9,
+    )
 }
 
 /// Zero-allocation feedforward dynamic range compressor.
@@ -104,6 +114,43 @@ impl Compressor {
     /// Sets makeup gain clamped to `-12.0..=24.0` dB, defaulting on `NaN`.
     pub fn set_makeup_db(&mut self, makeup_db: f32) {
         self.makeup_db = sanitize_param(makeup_db, -12.0, 24.0, DEFAULT_MAKEUP_DB);
+    }
+
+    /// Clears the envelope detector and gain reduction state without altering parameters.
+    pub fn reset(&mut self) {
+        self.gain_reduction_db = 0.0;
+    }
+
+    /// Processes a single mono audio sample through the compressor without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = if input.is_finite() { input } else { 0.0 };
+        let level_db = linear_to_db(abs_f32(x));
+        let target_gr_db = if level_db > self.threshold_db && self.ratio > 1.0 {
+            (level_db - self.threshold_db) * (1.0 - 1.0 / self.ratio)
+        } else {
+            0.0
+        };
+        let coeff = if target_gr_db > self.gain_reduction_db {
+            time_coeff(self.attack_ms, self.sample_rate_hz)
+        } else {
+            time_coeff(self.release_ms, self.sample_rate_hz)
+        };
+        self.gain_reduction_db = coeff * self.gain_reduction_db + (1.0 - coeff) * target_gr_db;
+        if self.gain_reduction_db < 1e-6 && target_gr_db == 0.0 {
+            self.gain_reduction_db = 0.0;
+        }
+        if x == 0.0 {
+            return 0.0;
+        }
+        x * db_to_linear(self.makeup_db - self.gain_reduction_db)
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
