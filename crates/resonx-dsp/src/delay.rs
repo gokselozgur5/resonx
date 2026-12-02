@@ -171,3 +171,48 @@ impl<const N: usize> Default for StereoDelay<N> {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_stereo_delay_parameter_clamping_and_non_finite() {
+        let mut delay = StereoDelay::<8>::default();
+        delay.set_delay_samples(0);
+        assert_eq!(delay.delay_samples(), 1);
+        delay.set_delay_samples(64);
+        assert_eq!(delay.delay_samples(), 8);
+
+        delay.set_feedback(-0.5);
+        assert_eq!(delay.feedback(), 0.0);
+        delay.set_feedback(1.5);
+        assert_eq!(delay.feedback(), 0.98);
+        delay.set_feedback(f32::NAN);
+        assert_eq!(delay.feedback(), 0.4);
+        delay.set_feedback(f32::INFINITY);
+        assert_eq!(delay.feedback(), 0.98);
+
+        delay.set_cross_feed(-1.0);
+        assert_eq!(delay.cross_feed(), 0.0);
+        delay.set_cross_feed(2.0);
+        assert_eq!(delay.cross_feed(), 1.0);
+        delay.set_cross_feed(f32::NAN);
+        assert_eq!(delay.cross_feed(), 0.0);
+
+        delay.set_damping(2.0);
+        assert_eq!(delay.damping(), 1.0);
+        delay.set_damping(f32::NEG_INFINITY);
+        assert_eq!(delay.damping(), 0.0);
+
+        delay.set_mix(f32::INFINITY);
+        assert_eq!(delay.mix(), 1.0);
+        delay.set_mix(f32::NAN);
+        assert_eq!(delay.mix(), 0.5);
+
+        let mut zero_cap = StereoDelay::<0>::new();
+        zero_cap.set_delay_samples(4);
+        assert_eq!(zero_cap.delay_samples(), 0);
+        assert_eq!(zero_cap.process_frame(0.8, -0.4), (0.4, -0.2));
+    }
+}
