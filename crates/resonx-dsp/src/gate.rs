@@ -254,4 +254,34 @@ mod tests {
         assert_eq!(gate.process_sample(0.5), 0.5);
         assert_eq!(gate.process_sample(-0.5), -0.5);
     }
+
+    #[test]
+    fn test_noise_gate_hold_timer_and_release_transition() {
+        let mut gate = G::new(1_000.0);
+        gate.set_threshold_db(-20.0);
+        gate.set_attack_ms(0.1);
+        gate.set_hold_ms(5.0);
+        gate.set_release_ms(20.0);
+
+        for _ in 0..20 {
+            let _ = gate.process_sample(0.5);
+        }
+        assert!(gate.is_open());
+        assert_eq!(gate.gain(), 1.0);
+
+        for _ in 0..5 {
+            assert_eq!(gate.process_sample(0.02), 0.02);
+            assert!(gate.is_open());
+            assert_eq!(gate.gain(), 1.0);
+        }
+
+        let release_out = gate.process_sample(0.02);
+        assert!(!gate.is_open());
+        assert!(gate.gain() < 1.0 && release_out < 0.02);
+
+        for _ in 0..500 {
+            let _ = gate.process_sample(0.0);
+        }
+        assert_eq!(gate.gain(), 0.0);
+    }
 }
