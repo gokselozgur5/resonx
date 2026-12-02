@@ -82,6 +82,21 @@ impl BiquadAllpass {
             z2: 0.0,
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the center frequency in Hertz (`20.0..=20000.0`).
+    pub fn freq_hz(&self) -> f32 {
+        self.freq_hz
+    }
+
+    /// Returns the quality factor (`0.1..=20.0`).
+    pub fn q(&self) -> f32 {
+        self.q
+    }
 }
 
 impl Default for BiquadAllpass {
