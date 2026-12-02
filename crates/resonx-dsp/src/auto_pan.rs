@@ -143,6 +143,8 @@ impl Default for AutoPan {
 #[cfg(test)]
 mod tests {
     use super::AutoPan;
+    use crate::math::abs_f32;
+    use core::f32::consts::FRAC_1_SQRT_2;
 
     #[test]
     fn test_auto_pan_rate_and_sample_rate_clamping() {
@@ -206,6 +208,36 @@ mod tests {
         ] {
             pan.set_center_pan(v);
             assert_eq!(pan.center_pan(), exp);
+        }
+    }
+
+    #[test]
+    fn test_auto_pan_constant_power_center_left_right() {
+        let mut pan = AutoPan::new(48_000.0);
+        pan.set_depth(0.0);
+
+        pan.set_center_pan(0.0);
+        let (cl, cr) = pan.process_frame(0.8, 0.8);
+        assert!(abs_f32(cl - 0.8 * FRAC_1_SQRT_2) < 1e-4);
+        assert!(abs_f32(cr - 0.8 * FRAC_1_SQRT_2) < 1e-4);
+        assert!(abs_f32(cl * cl + cr * cr - 0.64) < 1e-4);
+
+        let (sl, sr) = pan.process_frame(0.6, -0.4);
+        assert!(abs_f32(sl - 0.6 * FRAC_1_SQRT_2) < 1e-4);
+        assert!(abs_f32(sr + 0.4 * FRAC_1_SQRT_2) < 1e-4);
+
+        pan.set_center_pan(-1.0);
+        let (ll, lr) = pan.process_frame(0.8, 0.8);
+        assert!(abs_f32(ll - 0.8) < 1e-4 && lr == 0.0);
+
+        pan.set_center_pan(1.0);
+        let (rl, rr) = pan.process_frame(0.8, 0.8);
+        assert!(rl == 0.0 && abs_f32(rr - 0.8) < 1e-4);
+
+        for pos in [-0.5, 0.5] {
+            pan.set_center_pan(pos);
+            let (pl, pr) = pan.process_frame(0.8, 0.8);
+            assert!(abs_f32(pl * pl + pr * pr - 0.64) < 1e-4);
         }
     }
 }
