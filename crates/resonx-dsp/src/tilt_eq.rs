@@ -1,6 +1,6 @@
 //! Zero-allocation no_std first-order shelving tilt equalizer.
 
-use crate::math::{clamp_f32, db_to_linear, fast_cos, fast_sin, PI};
+use crate::math::{abs_f32, clamp_f32, db_to_linear, fast_cos, fast_sin, PI};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -19,6 +19,15 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
         0.0
     } else {
         clamped
+    }
+}
+
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && abs_f32(sample) >= 1e-30 {
+        sample
+    } else {
+        0.0
     }
 }
 
@@ -111,6 +120,31 @@ impl TiltEq {
     pub fn set_pivot_hz(&mut self, pivot_hz: f32) {
         self.pivot_hz = sanitize_param(pivot_hz, MIN_PIVOT_HZ, MAX_PIVOT_HZ, DEFAULT_PIVOT_HZ);
         self.update_coeffs();
+    }
+
+    /// Resets the internal filter delay state without altering parameters.
+    pub fn reset(&mut self) {
+        self.z1 = 0.0;
+    }
+
+    /// Processes a single mono audio sample through the tilt equalizer without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = sanitize_sample(input);
+        if self.tilt_db == 0.0 {
+            self.z1 = 0.0;
+            return x;
+        }
+        let y = sanitize_sample(self.b0 * x + self.z1);
+        self.z1 = sanitize_sample(self.b1 * x - self.a1 * y);
+        y
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
