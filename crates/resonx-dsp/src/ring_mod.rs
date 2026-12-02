@@ -3,7 +3,11 @@
 use crate::math::clamp_f32;
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
+const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
+const MAX_SAMPLE_RATE_HZ: f32 = 384_000.0;
 const DEFAULT_CARRIER_HZ: f32 = 440.0;
+const MIN_CARRIER_HZ: f32 = 0.1;
+const MAX_CARRIER_HZ: f32 = 20_000.0;
 const DEFAULT_MIX: f32 = 1.0;
 
 #[inline]
@@ -24,7 +28,12 @@ pub struct RingModulator {
 impl RingModulator {
     /// Creates a ring modulator with defaults (`440.0` Hz carrier, `1.0` mix) at `sample_rate_hz`.
     pub fn new(sample_rate_hz: f32) -> Self {
-        let sr = sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ);
+        let sr = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
         Self {
             sample_rate_hz: sr,
             carrier_hz: DEFAULT_CARRIER_HZ,
@@ -47,6 +56,33 @@ impl RingModulator {
     /// Returns the dry/wet mix ratio in `0.0..=1.0`.
     pub fn mix(&self) -> f32 {
         self.mix
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        self.phase_inc = self.carrier_hz / self.sample_rate_hz;
+    }
+
+    /// Sets carrier oscillator frequency in Hertz clamped to `0.1..=20000.0`, defaulting on `NaN`.
+    pub fn set_carrier_hz(&mut self, carrier_hz: f32) {
+        self.carrier_hz = sanitize_param(
+            carrier_hz,
+            MIN_CARRIER_HZ,
+            MAX_CARRIER_HZ,
+            DEFAULT_CARRIER_HZ,
+        );
+        self.phase_inc = self.carrier_hz / self.sample_rate_hz;
+    }
+
+    /// Sets dry/wet mix ratio clamped to `0.0..=1.0`, defaulting to `1.0` on `NaN`.
+    pub fn set_mix(&mut self, mix: f32) {
+        self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
     }
 }
 
