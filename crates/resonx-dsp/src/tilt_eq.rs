@@ -153,3 +153,59 @@ impl Default for TiltEq {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::TiltEq;
+
+    type ParamCase = (fn(&mut TiltEq, f32), fn(&TiltEq) -> f32, [f32; 4]);
+
+    #[test]
+    fn test_tilt_eq_parameter_clamping_and_non_finite() {
+        let mut eq = TiltEq::new(f32::NAN);
+        assert_eq!(eq, TiltEq::default());
+        assert_eq!(
+            (eq.sample_rate_hz(), eq.tilt_db(), eq.pivot_hz()),
+            (44_100.0, 0.0, 1000.0)
+        );
+        assert_eq!(
+            (
+                TiltEq::new(0.0).sample_rate_hz(),
+                TiltEq::new(f32::INFINITY).sample_rate_hz()
+            ),
+            (1.0, 384_000.0)
+        );
+
+        let cases: [ParamCase; 3] = [
+            (
+                TiltEq::set_sample_rate_hz,
+                TiltEq::sample_rate_hz,
+                [1.0, 384_000.0, 44_100.0, 48_000.0],
+            ),
+            (
+                TiltEq::set_tilt_db,
+                TiltEq::tilt_db,
+                [-12.0, 12.0, 0.0, 6.0],
+            ),
+            (
+                TiltEq::set_pivot_hz,
+                TiltEq::pivot_hz,
+                [200.0, 5000.0, 1000.0, 2500.0],
+            ),
+        ];
+        for (set, get, [lo, hi, def, mid]) in cases {
+            for (v, exp) in [
+                (lo - 10.0, lo),
+                (f32::NEG_INFINITY, lo),
+                (hi + 10.0, hi),
+                (f32::INFINITY, hi),
+                (f32::NAN, def),
+                (-0.0, if lo <= 0.0 { 0.0 } else { lo }),
+                (mid, mid),
+            ] {
+                set(&mut eq, v);
+                assert_eq!(get(&eq).to_bits(), exp.to_bits());
+            }
+        }
+    }
+}
