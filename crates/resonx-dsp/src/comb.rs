@@ -150,7 +150,7 @@ impl<const N: usize> Default for CombFilter<N> {
 #[cfg(test)]
 mod tests {
     use super::CombFilter;
-    use crate::math::abs_f32;
+    use crate::math::{abs_f32, fast_sin, TAU};
 
     fn check_param(
         comb: &mut CombFilter<8>,
@@ -239,5 +239,47 @@ mod tests {
             };
             assert!(abs_f32(y - exp) < 1e-6, "sample {n}: got {y}");
         }
+    }
+
+    fn measure_peak(feedback: f32, damping: f32, cycles_per_sample: f32) -> f32 {
+        let mut comb = CombFilter::<8>::new();
+        comb.set_delay_samples(4.0);
+        comb.set_feedback(feedback);
+        comb.set_damping(damping);
+        let mut peak = 0.0_f32;
+        for i in 0..160 {
+            let y = comb.process_sample(fast_sin(i as f32 * TAU * cycles_per_sample));
+            if i >= 120 {
+                peak = peak.max(abs_f32(y));
+            }
+        }
+        peak
+    }
+
+    #[test]
+    fn test_comb_filter_damping_and_negative_feedback_polarity() {
+        let undamped = measure_peak(0.85, 0.0, 0.25);
+        let damped = measure_peak(0.85, 0.8, 0.25);
+        assert!(undamped > 4.0 && damped < 1.3 && damped < undamped * 0.35);
+
+        let mut neg = CombFilter::<8>::new();
+        neg.set_delay_samples(4.0);
+        neg.set_feedback(-0.5);
+        neg.set_damping(0.0);
+        assert_eq!(neg.process_sample(1.0), 0.0);
+        for n in 1..=16 {
+            let y = neg.process_sample(0.0);
+            let exp = match n {
+                4 => 1.0,
+                8 => -0.5,
+                12 => 0.25,
+                16 => -0.125,
+                _ => 0.0,
+            };
+            assert!(abs_f32(y - exp) < 1e-6, "sample {n}: got {y}");
+        }
+
+        assert!(measure_peak(-0.85, 0.0, 0.25) < 0.65);
+        assert!(measure_peak(-0.85, 0.0, 0.125) > 4.0);
     }
 }
