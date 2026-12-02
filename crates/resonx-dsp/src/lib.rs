@@ -37,6 +37,7 @@ pub mod tilt_eq;
 pub mod transient_shaper;
 pub mod tremolo;
 pub mod wavefolder;
+pub mod white_noise;
 
 pub use allpass::BiquadAllpass;
 pub use auto_pan::AutoPan;
@@ -68,3 +69,4 @@ pub use tilt_eq::TiltEq;
 pub use transient_shaper::TransientShaper;
 pub use tremolo::StereoTremolo;
 pub use wavefolder::Wavefolder;
+pub use white_noise::WhiteNoise;
