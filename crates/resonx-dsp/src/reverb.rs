@@ -261,4 +261,52 @@ mod tests {
         let (l, r) = reverb.process_frame(f32::NAN, f32::INFINITY);
         assert_eq!((l, r), (0.0, 0.0));
     }
+
+    fn tail_energy(room_size: f32, damping: f32) -> f32 {
+        let mut reverb = StereoReverb::new();
+        reverb.set_room_size(room_size);
+        reverb.set_damping(damping);
+        reverb.set_mix(1.0);
+        let _ = reverb.process_frame(1.0, 1.0);
+        (1..=6000)
+            .map(|frame| {
+                let (l, r) = reverb.process_frame(0.0, 0.0);
+                assert!(l.is_finite() && r.is_finite());
+                if frame >= 2200 {
+                    l * l + r * r
+                } else {
+                    0.0
+                }
+            })
+            .sum()
+    }
+
+    #[test]
+    fn test_stereo_reverb_impulse_tail_decay_and_damping() {
+        let mut reverb = StereoReverb::new();
+        reverb.set_room_size(0.8);
+        reverb.set_damping(0.0);
+        reverb.set_mix(1.0);
+        assert_eq!(reverb.process_frame(1.0, 1.0), (0.0, 0.0));
+
+        let (mut early, mut late) = (0.0_f32, 0.0_f32);
+        for frame in 1..=8000 {
+            let (l, r) = reverb.process_frame(0.0, 0.0);
+            assert!(l.is_finite() && r.is_finite() && l.abs() < 2.0 && r.abs() < 2.0);
+            let e = l * l + r * r;
+            if (1100..2600).contains(&frame) {
+                early += e;
+            } else if frame >= 6000 {
+                late += e;
+            }
+        }
+        assert!(
+            early > 0.05 && late > 0.0 && late < early * 0.5,
+            "expected decay: early={early}, late={late}"
+        );
+        assert!(tail_energy(0.9, 0.2) > tail_energy(0.3, 0.2));
+        let bright = tail_energy(0.85, 0.0);
+        let dark = tail_energy(0.85, 0.8);
+        assert!(dark < bright * 0.5, "bright={bright}, dark={dark}");
+    }
 }
