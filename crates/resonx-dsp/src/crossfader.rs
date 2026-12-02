@@ -59,3 +59,38 @@ pub struct Crossfader {
     gain_a: f32,
     gain_b: f32,
 }
+
+impl Crossfader {
+    /// Creates a centered equal-power crossfader (`EqualPower`, `position = 0.5`).
+    pub fn new() -> Self {
+        Self::with_curve(CrossfadeCurve::default(), DEFAULT_POSITION)
+    }
+
+    /// Creates a crossfader with `curve` and `position` clamped to `0.0..=1.0` (`NaN` -> `0.5`).
+    pub fn with_curve(curve: CrossfadeCurve, position: f32) -> Self {
+        let pos = sanitize_position(position);
+        let (gain_a, gain_b) = compute_gains(curve, pos);
+        Self {
+            curve,
+            position: pos,
+            gain_a,
+            gain_b,
+        }
+    }
+
+    /// Returns the active crossfade gain curve.
+    pub fn curve(&self) -> CrossfadeCurve {
+        self.curve
+    }
+
+    /// Returns the crossfade position in `0.0..=1.0` (`0.0` pure A, `1.0` pure B).
+    pub fn position(&self) -> f32 {
+        self.position
+    }
+}
+
+impl Default for Crossfader {
+    fn default() -> Self {
+        Self::new()
+    }
+}
