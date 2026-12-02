@@ -243,4 +243,21 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn test_transient_shaper_sustain_shaping() {
+        let dry = render_burst(0.0, 0.0);
+        let boost = render_burst(0.0, 1.0);
+        let cut = render_burst(0.0, -1.0);
+        let punchy = render_burst(0.8, -0.8);
+
+        assert_eq!(boost[..240], dry[..240]);
+        assert_eq!(cut[..240], dry[..240]);
+
+        let (dry_onset, dry_tail) = (energy(&dry[..240]), energy(&dry[1_920..]));
+        assert!(energy(&boost[1_920..]) > dry_tail * 2.0);
+        assert!(energy(&cut[1_920..]) < dry_tail * 0.5);
+        assert!(energy(&punchy[..240]) > dry_onset * 2.5);
+        assert!(energy(&punchy[1_920..]) < dry_tail * 0.6);
+    }
 }
