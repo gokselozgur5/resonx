@@ -255,6 +255,7 @@ impl Default for AutoWah {
 #[cfg(test)]
 mod tests {
     use super::AutoWah;
+    use crate::math::{fast_sin, TAU};
 
     fn check_param(
         aw: &mut AutoWah,
@@ -328,5 +329,40 @@ mod tests {
         assert_eq!(aw.cutoff_hz(), 2_000.0);
         aw.set_max_freq_hz(800.0);
         assert_eq!(aw.cutoff_hz(), 800.0);
+    }
+
+    fn tone_ratio(aw: &mut AutoWah, freq_hz: f32, amp: f32) -> f32 {
+        let step = TAU * freq_hz / aw.sample_rate_hz();
+        for n in 0..4_800 {
+            let _ = aw.process_sample(amp * fast_sin(n as f32 * step));
+        }
+        let (mut in_e, mut out_e) = (0.0_f32, 0.0_f32);
+        for n in 4_800..5_824 {
+            let x = amp * fast_sin(n as f32 * step);
+            let y = aw.process_sample(x);
+            in_e += x * x;
+            out_e += y * y;
+        }
+        out_e / in_e
+    }
+
+    #[test]
+    fn test_auto_wah_envelope_driven_cutoff_sweep() {
+        let mut aw = AutoWah::new(48_000.0);
+        aw.set_min_freq_hz(300.0);
+        aw.set_max_freq_hz(3_000.0);
+        aw.set_q(4.0);
+        aw.set_sensitivity(2.0);
+        let quiet_hi = tone_ratio(&mut aw, 2_800.0, 0.05);
+        let quiet_fc = aw.cutoff_hz();
+        aw.reset();
+        let loud_hi = tone_ratio(&mut aw, 2_800.0, 0.9);
+        let loud_fc = aw.cutoff_hz();
+        assert!(quiet_fc < 450.0 && loud_fc > 2_900.0);
+        assert!(quiet_hi < 0.01 && loud_hi > 0.65 && loud_hi > quiet_hi * 100.0);
+        for _ in 0..24_000 {
+            let _ = aw.process_sample(0.0);
+        }
+        assert!(aw.cutoff_hz() < 305.0 && aw.envelope() < 0.01);
     }
 }
