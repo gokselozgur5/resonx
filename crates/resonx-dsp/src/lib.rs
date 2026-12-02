@@ -3,6 +3,7 @@
 
 pub mod chorus;
 pub mod compressor;
+pub mod dc_blocker;
 pub mod delay;
 pub mod envelope;
 pub mod filter;
@@ -16,6 +17,7 @@ pub mod synth;
 
 pub use chorus::StereoChorus;
 pub use compressor::Compressor;
+pub use dc_blocker::DcBlocker;
 pub use delay::StereoDelay;
 pub use gate::NoiseGate;
 pub use limiter::SoftLimiter;
