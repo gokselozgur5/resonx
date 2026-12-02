@@ -122,7 +122,9 @@ impl Default for BrownNoise {
 
 #[cfg(test)]
 mod tests {
-    use super::{BrownNoise as BN, DEFAULT_SEED};
+    use super::{xorshift64star_bipolar, BrownNoise as BN, DEFAULT_SEED};
+    use crate::math::{fast_cos, fast_sin, TAU};
+    use crate::pink_noise::PinkNoise;
 
     #[test]
     fn test_brown_noise_zero_seed_fallback_and_gain_clamping() {
@@ -207,5 +209,49 @@ mod tests {
             .iter()
             .zip(expected)
             .all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
+
+    fn band_energy(src: &mut dyn FnMut() -> f32, bins: [usize; 3]) -> f32 {
+        const N: usize = 512;
+        const BLOCKS: usize = 16;
+        let mut buf = [0.0_f32; N];
+        let mut total = 0.0_f32;
+        for _ in 0..BLOCKS {
+            for s in &mut buf {
+                *s = src();
+            }
+            for k in bins {
+                let w = TAU * (k as f32) / (N as f32);
+                let (mut re, mut im) = (0.0_f32, 0.0_f32);
+                for (i, &x) in buf.iter().enumerate() {
+                    let phase = w * (i as f32);
+                    re += x * fast_cos(phase);
+                    im += x * fast_sin(phase);
+                }
+                total += re * re + im * im;
+            }
+        }
+        total / ((BLOCKS * bins.len()) as f32)
+    }
+
+    #[test]
+    fn test_brown_noise_spectral_tilt_vs_pink_and_white() {
+        let (mut bn_l, mut bn_h) = (BN::new(DEFAULT_SEED), BN::new(DEFAULT_SEED));
+        let (mut pn_l, mut pn_h) = (PinkNoise::new(DEFAULT_SEED), PinkNoise::new(DEFAULT_SEED));
+        let (mut wl, mut wh) = (DEFAULT_SEED, DEFAULT_SEED);
+        let (low_bins, high_bins) = ([2, 3, 4], [32, 48, 64]);
+        let brown_low = band_energy(&mut || bn_l.next_sample(), low_bins);
+        let brown_high = band_energy(&mut || bn_h.next_sample(), high_bins);
+        let pink_low = band_energy(&mut || pn_l.next_sample(), low_bins);
+        let pink_high = band_energy(&mut || pn_h.next_sample(), high_bins);
+        let white_low = band_energy(&mut || xorshift64star_bipolar(&mut wl), low_bins);
+        let white_high = band_energy(&mut || xorshift64star_bipolar(&mut wh), high_bins);
+        let (brown_ratio, pink_ratio, white_ratio) = (
+            brown_low / brown_high,
+            pink_low / pink_high,
+            white_low / white_high,
+        );
+        assert!(brown_low > brown_high * 64.0);
+        assert!(brown_ratio > pink_ratio * 4.0 && brown_ratio > white_ratio * 64.0);
     }
 }
