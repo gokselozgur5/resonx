@@ -184,3 +184,47 @@ impl Default for NoiseGate {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::NoiseGate as G;
+
+    fn check(g: &mut G, set: fn(&mut G, f32), get: fn(&G) -> f32, lo: f32, hi: f32, def: f32) {
+        for (v, exp) in [
+            (lo - 10.0, lo),
+            (f32::NEG_INFINITY, lo),
+            (hi + 10.0, hi),
+            (f32::INFINITY, hi),
+            (f32::NAN, def),
+        ] {
+            set(g, v);
+            assert_eq!(get(g), exp);
+        }
+    }
+
+    #[test]
+    fn test_noise_gate_parameter_clamping_and_non_finite() {
+        let mut g = G::new(f32::NAN);
+        assert_eq!(g.sample_rate_hz(), 44_100.0);
+        assert_eq!(g, G::default());
+        check(
+            &mut g,
+            G::set_sample_rate_hz,
+            G::sample_rate_hz,
+            1.0,
+            384_000.0,
+            44_100.0,
+        );
+        check(
+            &mut g,
+            G::set_threshold_db,
+            G::threshold_db,
+            -80.0,
+            0.0,
+            -40.0,
+        );
+        check(&mut g, G::set_attack_ms, G::attack_ms, 0.1, 100.0, 1.0);
+        check(&mut g, G::set_hold_ms, G::hold_ms, 0.0, 1000.0, 50.0);
+        check(&mut g, G::set_release_ms, G::release_ms, 5.0, 2000.0, 100.0);
+    }
+}
