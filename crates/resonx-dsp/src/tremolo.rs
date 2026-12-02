@@ -285,4 +285,40 @@ mod tests {
             assert!(abs_f32(l - el) < 1e-4 && abs_f32(r - er) < 1e-4);
         }
     }
+
+    #[test]
+    fn test_stereo_tremolo_reset_silence_and_block_parity() {
+        let mut t = StereoTremolo::new(16.0);
+        t.set_rate_hz(4.0);
+        t.set_depth(1.0);
+        t.set_stereo_phase_deg(90.0);
+        let mut fresh = t;
+        for _ in 0..8 {
+            let (l, r) = t.process_frame(0.0, -0.0);
+            assert_eq!((l.to_bits(), r.to_bits()), (0_u32, 0_u32));
+        }
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX] {
+            let (l, r) = t.process_frame(bad, -bad);
+            assert!(l.is_finite() && r.is_finite());
+        }
+        t.reset();
+        assert_eq!(t, fresh);
+        assert_eq!(t.process_frame(0.5, -0.25), fresh.process_frame(0.5, -0.25));
+
+        t.reset();
+        let mut b = t;
+        let mut left = [0.0, 0.45, -0.8, f32::NAN, f32::INFINITY, 0.25];
+        let mut right = [-0.0, -0.35, 0.6, f32::NEG_INFINITY, f32::MAX, -0.75];
+        let (mut exp_l, mut exp_r) = (left, right);
+        for (l, r) in exp_l.iter_mut().zip(exp_r.iter_mut()) {
+            (*l, *r) = t.process_frame(*l, *r);
+        }
+        b.process_block(&mut left, &mut right);
+        assert_eq!((left, right, b), (exp_l, exp_r, t));
+
+        let mut short_r = [0.5];
+        let mut tail_l = [0.5, 0.9];
+        b.process_block(&mut tail_l, &mut short_r);
+        assert_eq!(tail_l[1], 0.9);
+    }
 }
