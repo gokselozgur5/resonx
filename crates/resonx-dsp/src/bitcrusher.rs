@@ -129,3 +129,41 @@ impl Default for BitCrusher {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::BitCrusher;
+
+    #[test]
+    fn test_bitcrusher_parameter_clamping_and_non_finite() {
+        let mut c = BitCrusher::new();
+        assert_eq!(c, BitCrusher::default());
+        assert_eq!((c.bits(), c.downsample(), c.mix()), (8.0, 1, 1.0));
+        for (b, d, m, eb, ed, em) in [
+            (f32::NAN, 0, f32::NEG_INFINITY, 8.0, 1, 0.0),
+            (-2.0, 1, -0.5, 1.0, 1, 0.0),
+            (f32::INFINITY, 99, f32::INFINITY, 16.0, 64, 1.0),
+            (4.5, 16, 0.25, 4.5, 16, 0.25),
+        ] {
+            let p = BitCrusher::with_params(b, d, m);
+            assert_eq!((p.bits(), p.downsample(), p.mix()), (eb, ed, em));
+            c.set_bits(b);
+            c.set_downsample(d);
+            c.set_mix(m);
+            assert_eq!((c.bits(), c.downsample(), c.mix()), (eb, ed, em));
+        }
+    }
+
+    #[test]
+    fn test_bitcrusher_zero_input_silence_and_sample_safety() {
+        let mut c = BitCrusher::with_params(1.0, 4, 0.5);
+        for _ in 0..8 {
+            assert_eq!(c.process_sample(0.0).to_bits(), 0.0_f32.to_bits());
+            assert_eq!(c.process_sample(-0.0).to_bits(), 0.0_f32.to_bits());
+        }
+        let bad = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX];
+        for s in bad {
+            assert!(c.process_sample(s).is_finite());
+        }
+    }
+}
