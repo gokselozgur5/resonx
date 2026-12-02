@@ -107,6 +107,34 @@ impl SubOctave {
         self.sub1_lp = 0.0;
         self.sub2_lp = 0.0;
     }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        self.attack_coeff = time_coeff(ENV_ATTACK_MS, self.sample_rate_hz);
+        self.release_coeff = time_coeff(ENV_RELEASE_MS, self.sample_rate_hz);
+        self.smooth_coeff = smooth_coeff(SMOOTH_CUTOFF_HZ, self.sample_rate_hz);
+    }
+
+    /// Sets `-1` octave mix level clamped to `0.0..=1.0`, defaulting to `0.5` on `NaN`.
+    pub fn set_sub1_level(&mut self, sub1_level: f32) {
+        self.sub1_level = sanitize_param(sub1_level, 0.0, 1.0, DEFAULT_SUB1_LEVEL);
+    }
+
+    /// Sets `-2` octave mix level clamped to `0.0..=1.0`, defaulting to `0.25` on `NaN`.
+    pub fn set_sub2_level(&mut self, sub2_level: f32) {
+        self.sub2_level = sanitize_param(sub2_level, 0.0, 1.0, DEFAULT_SUB2_LEVEL);
+    }
+
+    /// Sets dry mix level clamped to `0.0..=1.0`, defaulting to `1.0` on `NaN`.
+    pub fn set_dry_level(&mut self, dry_level: f32) {
+        self.dry_level = sanitize_param(dry_level, 0.0, 1.0, DEFAULT_DRY_LEVEL);
+    }
 }
 
 impl Default for SubOctave {
