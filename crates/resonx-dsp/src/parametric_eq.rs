@@ -41,6 +41,33 @@ pub struct ParametricBand {
     z2: f32,
 }
 
+#[inline]
+fn compute_coeffs(
+    sample_rate_hz: f32,
+    freq_hz: f32,
+    q: f32,
+    gain_db: f32,
+) -> (f32, f32, f32, f32, f32) {
+    if gain_db == 0.0 {
+        return (1.0, 0.0, 0.0, 0.0, 0.0);
+    }
+    let eff_freq = clamp_f32(freq_hz, 0.1, sample_rate_hz * 0.49);
+    let omega = TAU * eff_freq / sample_rate_hz;
+    let cos_w = fast_cos(omega);
+    let sin_w = fast_sin(omega).max(0.0);
+    let alpha = sin_w / (2.0 * q);
+    let amp = db_to_linear(gain_db * 0.5);
+    let inv_a0 = 1.0 / (1.0 + alpha / amp);
+    let b1_a1 = (-2.0 * cos_w) * inv_a0;
+    (
+        (1.0 + alpha * amp) * inv_a0,
+        b1_a1,
+        (1.0 - alpha * amp) * inv_a0,
+        b1_a1,
+        (1.0 - alpha / amp) * inv_a0,
+    )
+}
+
 impl ParametricBand {
     /// Creates a flat peaking EQ band (`1000.0` Hz, `Q = 1.0`, `0.0` dB) at `sample_rate_hz`.
     pub fn new(sample_rate_hz: f32) -> Self {
@@ -63,6 +90,26 @@ impl ParametricBand {
             z1: 0.0,
             z2: 0.0,
         }
+    }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the center frequency in Hertz (`20.0..=20000.0`).
+    pub fn freq_hz(&self) -> f32 {
+        self.freq_hz
+    }
+
+    /// Returns the bandwidth quality factor (`0.1..=20.0`).
+    pub fn q(&self) -> f32 {
+        self.q
+    }
+
+    /// Returns the peaking boost or cut gain in decibels (`-24.0..=24.0`).
+    pub fn gain_db(&self) -> f32 {
+        self.gain_db
     }
 }
 
