@@ -284,4 +284,35 @@ mod tests {
         }
         assert_eq!(gate.gain(), 0.0);
     }
+
+    #[test]
+    fn test_noise_gate_attack_and_release_envelope() {
+        let mut fast_atk = G::new(1_000.0);
+        fast_atk.set_threshold_db(-20.0);
+        fast_atk.set_attack_ms(1.0);
+        let mut slow_atk = fast_atk;
+        slow_atk.set_attack_ms(50.0);
+        for _ in 0..5 {
+            fast_atk.process_sample(0.5);
+            slow_atk.process_sample(0.5);
+        }
+        assert!(fast_atk.gain() > slow_atk.gain() && slow_atk.gain() > 0.0);
+
+        let mut fast_rel = G::new(1_000.0);
+        fast_rel.set_threshold_db(-20.0);
+        fast_rel.set_attack_ms(0.1);
+        fast_rel.set_hold_ms(0.0);
+        fast_rel.set_release_ms(5.0);
+        let mut slow_rel = fast_rel;
+        slow_rel.set_release_ms(200.0);
+        for _ in 0..20 {
+            fast_rel.process_sample(0.5);
+            slow_rel.process_sample(0.5);
+        }
+        for _ in 0..10 {
+            fast_rel.process_sample(0.0);
+            slow_rel.process_sample(0.0);
+        }
+        assert!(fast_rel.gain() < slow_rel.gain() && slow_rel.gain() < 1.0);
+    }
 }
