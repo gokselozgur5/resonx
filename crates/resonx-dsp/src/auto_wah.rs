@@ -297,4 +297,36 @@ mod tests {
             [1.0, 384_000.0, 44_100.0, 48_000.0],
         );
     }
+
+    #[test]
+    fn test_auto_wah_sweep_q_sensitivity_mix_clamping() {
+        type ParamCase = (fn(&mut AutoWah, f32), fn(&AutoWah) -> f32, [f32; 4]);
+        let mut aw = AutoWah::default();
+        let cases: [ParamCase; 5] = [
+            (
+                AutoWah::set_min_freq_hz,
+                AutoWah::min_freq_hz,
+                [50.0, 4_000.0, 300.0, 450.0],
+            ),
+            (
+                AutoWah::set_max_freq_hz,
+                AutoWah::max_freq_hz,
+                [200.0, 16_000.0, 3_000.0, 5_000.0],
+            ),
+            (AutoWah::set_q, AutoWah::q, [0.5, 20.0, 3.5, 6.0]),
+            (
+                AutoWah::set_sensitivity,
+                AutoWah::sensitivity,
+                [0.0, 10.0, 1.5, 2.5],
+            ),
+            (AutoWah::set_mix, AutoWah::mix, [0.0, 1.0, 1.0, 0.5]),
+        ];
+        for (set, get, bounds) in cases {
+            check_param(&mut aw, set, get, bounds);
+        }
+        aw.set_min_freq_hz(2_000.0);
+        assert_eq!(aw.cutoff_hz(), 2_000.0);
+        aw.set_max_freq_hz(800.0);
+        assert_eq!(aw.cutoff_hz(), 800.0);
+    }
 }
