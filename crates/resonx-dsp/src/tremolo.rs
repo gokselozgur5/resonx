@@ -192,4 +192,31 @@ mod tests {
             assert_eq!(t.rate_hz(), exp);
         }
     }
+
+    #[test]
+    fn test_stereo_tremolo_depth_and_phase_clamping() {
+        let mut t = StereoTremolo::default();
+        for (v, exp) in [
+            (-0.5, 0.0),
+            (f32::NEG_INFINITY, 0.0),
+            (2.0, 1.0),
+            (f32::INFINITY, 1.0),
+            (f32::NAN, 0.75),
+            (0.4, 0.4),
+        ] {
+            t.set_depth(v);
+            assert_eq!(t.depth(), exp);
+        }
+        for (v, exp) in [
+            (-30.0, 0.0),
+            (f32::NEG_INFINITY, 0.0),
+            (540.0, 360.0),
+            (f32::INFINITY, 360.0),
+            (f32::NAN, 0.0),
+            (135.0, 135.0),
+        ] {
+            t.set_stereo_phase_deg(v);
+            assert_eq!(t.stereo_phase_deg(), exp);
+        }
+    }
 }
