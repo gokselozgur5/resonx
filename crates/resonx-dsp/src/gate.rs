@@ -1,6 +1,6 @@
 //! Zero-allocation no_std noise gate processor.
 
-use crate::math::{clamp_f32, fast_exp2};
+use crate::math::{abs_f32, clamp_f32, fast_exp2, linear_to_db};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const DEFAULT_THRESHOLD_DB: f32 = -40.0;
@@ -130,6 +130,52 @@ impl NoiseGate {
     pub fn set_release_ms(&mut self, release_ms: f32) {
         self.release_ms = sanitize_param(release_ms, 5.0, 2000.0, DEFAULT_RELEASE_MS);
         self.release_coeff = time_coeff(self.release_ms, self.sample_rate_hz);
+    }
+
+    /// Resets the envelope gain, hold timer, and open state without altering parameters.
+    pub fn reset(&mut self) {
+        self.gain = 0.0;
+        self.hold_remaining = 0;
+        self.open = false;
+    }
+
+    /// Processes a single mono audio sample through the noise gate without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = if input.is_finite() { input } else { 0.0 };
+        self.open = if linear_to_db(abs_f32(x)) >= self.threshold_db {
+            self.hold_remaining = self.hold_samples;
+            true
+        } else if self.hold_remaining > 0 {
+            self.hold_remaining -= 1;
+            true
+        } else {
+            false
+        };
+        let target = if self.open { 1.0 } else { 0.0 };
+        let coeff = if target > self.gain {
+            self.attack_coeff
+        } else {
+            self.release_coeff
+        };
+        self.gain = coeff * self.gain + (1.0 - coeff) * target;
+        if target == 0.0 && self.gain < 1e-6 {
+            self.gain = 0.0;
+        } else if target == 1.0 && 1.0 - self.gain < 1e-6 {
+            self.gain = 1.0;
+        }
+        if x == 0.0 || self.gain == 0.0 {
+            0.0
+        } else {
+            x * self.gain
+        }
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
