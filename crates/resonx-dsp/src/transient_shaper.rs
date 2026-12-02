@@ -40,3 +40,36 @@ pub struct TransientShaper {
     fast_env: EnvelopeFollower,
     slow_env: EnvelopeFollower,
 }
+
+#[inline]
+fn make_follower(sample_rate_hz: f32, attack_ms: f32, release_ms: f32) -> EnvelopeFollower {
+    let mut env = EnvelopeFollower::new(sample_rate_hz);
+    env.set_attack_ms(attack_ms);
+    env.set_release_ms(release_ms);
+    env
+}
+
+impl TransientShaper {
+    /// Creates a transient shaper with neutral `(0.0, 0.0)` shaping at `sample_rate_hz`.
+    pub fn new(sample_rate_hz: f32) -> Self {
+        let sr = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        Self {
+            sample_rate_hz: sr,
+            attack: 0.0,
+            sustain: 0.0,
+            fast_env: make_follower(sr, FAST_ATTACK_MS, FAST_RELEASE_MS),
+            slow_env: make_follower(sr, SLOW_ATTACK_MS, SLOW_RELEASE_MS),
+        }
+    }
+}
+
+impl Default for TransientShaper {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
+}
