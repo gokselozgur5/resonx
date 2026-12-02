@@ -104,6 +104,46 @@ impl AutoWah {
             ic2eq: 0.0,
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the minimum sweep cutoff frequency in Hertz (`50.0..=4000.0`).
+    pub fn min_freq_hz(&self) -> f32 {
+        self.min_freq_hz
+    }
+
+    /// Returns the maximum sweep cutoff frequency in Hertz (`200.0..=16000.0`).
+    pub fn max_freq_hz(&self) -> f32 {
+        self.max_freq_hz
+    }
+
+    /// Returns the resonant bandpass quality factor (`0.5..=20.0`).
+    pub fn q(&self) -> f32 {
+        self.q
+    }
+
+    /// Returns the envelope sensitivity multiplier (`0.0..=10.0`).
+    pub fn sensitivity(&self) -> f32 {
+        self.sensitivity
+    }
+
+    /// Returns the dry/wet mix ratio in `0.0..=1.0`.
+    pub fn mix(&self) -> f32 {
+        self.mix
+    }
+
+    /// Returns the current envelope-modulated filter cutoff frequency in Hertz.
+    pub fn cutoff_hz(&self) -> f32 {
+        self.cutoff_hz
+    }
+
+    /// Returns the current tracked envelope amplitude level.
+    pub fn envelope(&self) -> f32 {
+        self.env.level()
+    }
 }
 
 impl Default for AutoWah {
