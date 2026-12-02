@@ -98,6 +98,31 @@ impl GainStage {
     pub fn is_muted(&self) -> bool {
         self.mute
     }
+
+    /// Sets trim gain clamped to `-60.0..=24.0` (`NaN` -> `0.0`) and updates multipliers.
+    pub fn set_gain_db(&mut self, gain_db: f32) {
+        self.gain_db = sanitize_gain_db(gain_db);
+        self.gain_linear = compute_gain_linear(self.gain_db);
+        self.update_effective_gain();
+    }
+
+    /// Enables or disables polarity inversion (`-1.0` multiplier).
+    pub fn set_invert_phase(&mut self, invert_phase: bool) {
+        self.invert_phase = invert_phase;
+        self.update_effective_gain();
+    }
+
+    /// Enables or disables output muting (`0.0` output).
+    pub fn set_mute(&mut self, mute: bool) {
+        self.mute = mute;
+        self.update_effective_gain();
+    }
+
+    #[inline]
+    fn update_effective_gain(&mut self) {
+        self.effective_gain =
+            compute_effective_gain(self.gain_linear, self.invert_phase, self.mute);
+    }
 }
 
 impl Default for GainStage {
