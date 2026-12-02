@@ -36,6 +36,26 @@ impl AutoPan {
             phase_inc: DEFAULT_RATE_HZ / sr,
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the LFO panning rate in Hertz (`0.05..=20.0`).
+    pub fn rate_hz(&self) -> f32 {
+        self.rate_hz
+    }
+
+    /// Returns the LFO modulation depth in `0.0..=1.0`.
+    pub fn depth(&self) -> f32 {
+        self.depth
+    }
+
+    /// Returns the center pan position in `-1.0..=1.0` (`-1.0` left, `1.0` right).
+    pub fn center_pan(&self) -> f32 {
+        self.center_pan
+    }
 }
 
 impl Default for AutoPan {
