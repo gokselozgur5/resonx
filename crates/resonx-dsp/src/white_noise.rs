@@ -171,4 +171,36 @@ mod tests {
         }
         assert!(seen_high && seen_low && seen_diff);
     }
+
+    #[test]
+    fn test_white_noise_reset_and_block_parity() {
+        let mut sample_wn = WN::new(0xCAFE_BABE);
+        sample_wn.set_gain(0.75);
+        let fresh = sample_wn;
+        let mut block_wn = sample_wn;
+
+        block_wn.fill_block(&mut []);
+        assert_eq!(block_wn, fresh);
+
+        let mut expected = [0.0; 256];
+        for s in &mut expected {
+            *s = sample_wn.next_sample();
+        }
+        let mut block = [0.0; 256];
+        block_wn.fill_block(&mut block);
+        assert!(block
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert_eq!(block_wn, sample_wn);
+
+        block_wn.reset();
+        assert_eq!(block_wn, fresh);
+        let mut replayed = [0.0; 256];
+        block_wn.fill_block(&mut replayed);
+        assert!(replayed
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
 }
