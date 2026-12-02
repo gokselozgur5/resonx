@@ -19,6 +19,23 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     }
 }
 
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && sample != 0.0 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn balance_gains(balance: f32) -> (f32, f32) {
+    (
+        clamp_f32(1.0 - balance, 0.0, 1.0),
+        clamp_f32(1.0 + balance, 0.0, 1.0),
+    )
+}
+
 /// Zero-allocation Mid/Side stereo width and output balance processor.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StereoWidth {
@@ -58,6 +75,27 @@ impl StereoWidth {
     /// Sets stereo balance clamped to `-1.0..=1.0`, defaulting to `0.0` on `NaN`.
     pub fn set_balance(&mut self, balance: f32) {
         self.balance = sanitize_param(balance, MIN_BALANCE, MAX_BALANCE, DEFAULT_BALANCE);
+    }
+
+    /// Processes a single stereo frame using Mid/Side encoding and output balance.
+    #[inline]
+    pub fn process_frame(&self, left: f32, right: f32) -> (f32, f32) {
+        let half_l = 0.5 * sanitize_sample(left);
+        let half_r = 0.5 * sanitize_sample(right);
+        let mid = half_l + half_r;
+        let side = (half_l - half_r) * self.width;
+        let (gain_l, gain_r) = balance_gains(self.balance);
+        (
+            sanitize_sample((mid + side) * gain_l),
+            sanitize_sample((mid - side) * gain_r),
+        )
+    }
+
+    /// Processes stereo audio buffers in place without allocating.
+    pub fn process_block(&self, left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            (*l, *r) = self.process_frame(*l, *r);
+        }
     }
 }
 
