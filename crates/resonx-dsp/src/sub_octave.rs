@@ -2,6 +2,16 @@
 
 use crate::math::{clamp_f32, fast_exp2, TAU};
 
+const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
+const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
+const MAX_SAMPLE_RATE_HZ: f32 = 384_000.0;
+const DEFAULT_SUB1_LEVEL: f32 = 0.5;
+const DEFAULT_SUB2_LEVEL: f32 = 0.25;
+const DEFAULT_DRY_LEVEL: f32 = 1.0;
+const ENV_ATTACK_MS: f32 = 2.0;
+const ENV_RELEASE_MS: f32 = 40.0;
+const SMOOTH_CUTOFF_HZ: f32 = 1_000.0;
+
 #[inline]
 fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     let clamped = clamp_f32(if value.is_nan() { fallback } else { value }, min, max);
@@ -40,4 +50,37 @@ pub struct SubOctave {
     attack_coeff: f32,
     release_coeff: f32,
     smooth_coeff: f32,
+}
+
+impl SubOctave {
+    /// Creates a sub-octave divider with defaults (`0.5` sub1, `0.25` sub2, `1.0` dry).
+    pub fn new(sample_rate_hz: f32) -> Self {
+        let sr = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        Self {
+            sample_rate_hz: sr,
+            sub1_level: DEFAULT_SUB1_LEVEL,
+            sub2_level: DEFAULT_SUB2_LEVEL,
+            dry_level: DEFAULT_DRY_LEVEL,
+            prev_input: 0.0,
+            sub1_high: false,
+            sub2_high: false,
+            env: 0.0,
+            sub1_lp: 0.0,
+            sub2_lp: 0.0,
+            attack_coeff: time_coeff(ENV_ATTACK_MS, sr),
+            release_coeff: time_coeff(ENV_RELEASE_MS, sr),
+            smooth_coeff: smooth_coeff(SMOOTH_CUTOFF_HZ, sr),
+        }
+    }
+}
+
+impl Default for SubOctave {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
 }
