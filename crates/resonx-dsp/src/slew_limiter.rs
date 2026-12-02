@@ -7,7 +7,11 @@ const DEFAULT_TIME_MS: f32 = 10.0;
 
 #[inline]
 fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
-    clamp_f32(if value.is_nan() { fallback } else { value }, min, max)
+    let clamped = clamp_f32(if value.is_nan() { fallback } else { value }, min, max);
+    if clamped == 0.0 {
+        return 0.0;
+    }
+    clamped
 }
 
 #[inline]
@@ -62,6 +66,26 @@ impl SlewLimiter {
     /// Returns the current slew-limited output value.
     pub fn value(&self) -> f32 {
         self.value
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz =
+            sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ);
+        self.rise_step = step_for(self.rise_time_ms, self.sample_rate_hz);
+        self.fall_step = step_for(self.fall_time_ms, self.sample_rate_hz);
+    }
+
+    /// Sets rising slew time clamped to `0.0..=5000.0` ms, defaulting on `NaN`.
+    pub fn set_rise_time_ms(&mut self, rise_time_ms: f32) {
+        self.rise_time_ms = sanitize_param(rise_time_ms, 0.0, 5000.0, DEFAULT_TIME_MS);
+        self.rise_step = step_for(self.rise_time_ms, self.sample_rate_hz);
+    }
+
+    /// Sets falling slew time clamped to `0.0..=5000.0` ms, defaulting on `NaN`.
+    pub fn set_fall_time_ms(&mut self, fall_time_ms: f32) {
+        self.fall_time_ms = sanitize_param(fall_time_ms, 0.0, 5000.0, DEFAULT_TIME_MS);
+        self.fall_step = step_for(self.fall_time_ms, self.sample_rate_hz);
     }
 }
 
