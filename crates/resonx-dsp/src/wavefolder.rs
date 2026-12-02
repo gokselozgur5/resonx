@@ -57,6 +57,21 @@ impl Wavefolder {
     pub fn mix(&self) -> f32 {
         self.mix
     }
+
+    /// Sets input drive clamped to `1.0..=10.0`, defaulting to `2.0` on `NaN`.
+    pub fn set_drive(&mut self, drive: f32) {
+        self.drive = sanitize_param(drive, MIN_DRIVE, MAX_DRIVE, DEFAULT_DRIVE);
+    }
+
+    /// Sets asymmetric fold bias clamped to `-0.5..=0.5`, defaulting to `0.0` on `NaN`.
+    pub fn set_symmetry(&mut self, symmetry: f32) {
+        self.symmetry = sanitize_param(symmetry, MIN_SYMMETRY, MAX_SYMMETRY, DEFAULT_SYMMETRY);
+    }
+
+    /// Sets dry/wet mix ratio clamped to `0.0..=1.0`, defaulting to `1.0` on `NaN`.
+    pub fn set_mix(&mut self, mix: f32) {
+        self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
+    }
 }
 
 impl Default for Wavefolder {
