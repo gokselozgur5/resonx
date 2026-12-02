@@ -69,6 +69,33 @@ impl HarmonicExciter {
             prev_dc: 0.0,
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the high-pass cutoff frequency in Hertz (`1000.0..=12000.0`).
+    pub fn cutoff_hz(&self) -> f32 {
+        self.cutoff_hz
+    }
+
+    /// Returns the saturation drive multiplier in `1.0..=8.0`.
+    pub fn drive(&self) -> f32 {
+        self.drive
+    }
+
+    /// Returns the additive harmonic blend amount in `0.0..=1.0`.
+    pub fn mix(&self) -> f32 {
+        self.mix
+    }
+
+    /// Resets the internal filter and saturation blocker state without altering parameters.
+    pub fn reset(&mut self) {
+        self.hp_z1 = 0.0;
+        self.prev_sat = 0.0;
+        self.prev_dc = 0.0;
+    }
 }
 
 impl Default for HarmonicExciter {
