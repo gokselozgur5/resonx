@@ -40,3 +40,34 @@ pub struct ParametricBand {
     z1: f32,
     z2: f32,
 }
+
+impl ParametricBand {
+    /// Creates a flat peaking EQ band (`1000.0` Hz, `Q = 1.0`, `0.0` dB) at `sample_rate_hz`.
+    pub fn new(sample_rate_hz: f32) -> Self {
+        let sr = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        Self {
+            sample_rate_hz: sr,
+            freq_hz: DEFAULT_FREQ_HZ,
+            q: DEFAULT_Q,
+            gain_db: DEFAULT_GAIN_DB,
+            b0: 1.0,
+            b1: 0.0,
+            b2: 0.0,
+            a1: 0.0,
+            a2: 0.0,
+            z1: 0.0,
+            z2: 0.0,
+        }
+    }
+}
+
+impl Default for ParametricBand {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
+}
