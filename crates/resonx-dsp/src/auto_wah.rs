@@ -144,6 +144,49 @@ impl AutoWah {
     pub fn envelope(&self) -> f32 {
         self.env.level()
     }
+
+    #[inline]
+    fn update_cutoff(&mut self) {
+        self.cutoff_hz = compute_cutoff_hz(
+            self.min_freq_hz,
+            self.max_freq_hz,
+            self.sensitivity,
+            self.env.level(),
+        );
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        self.env.set_sample_rate_hz(self.sample_rate_hz);
+    }
+
+    /// Sets minimum sweep frequency clamped to `50.0..=4000.0` Hz, defaulting on `NaN`.
+    pub fn set_min_freq_hz(&mut self, min_freq_hz: f32) {
+        self.min_freq_hz = sanitize_param(
+            min_freq_hz,
+            MIN_SWEEP_LOW_HZ,
+            MAX_SWEEP_LOW_HZ,
+            DEFAULT_MIN_FREQ_HZ,
+        );
+        self.update_cutoff();
+    }
+
+    /// Sets maximum sweep frequency clamped to `200.0..=16000.0` Hz, defaulting on `NaN`.
+    pub fn set_max_freq_hz(&mut self, max_freq_hz: f32) {
+        self.max_freq_hz = sanitize_param(
+            max_freq_hz,
+            MIN_SWEEP_HIGH_HZ,
+            MAX_SWEEP_HIGH_HZ,
+            DEFAULT_MAX_FREQ_HZ,
+        );
+        self.update_cutoff();
+    }
 }
 
 impl Default for AutoWah {
