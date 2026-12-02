@@ -34,6 +34,16 @@ impl DcBlocker {
             prev_output: 0.0,
         }
     }
+
+    /// Returns the recursive feedback pole `r` in `0.90..=0.9995`.
+    pub fn pole(&self) -> f32 {
+        self.pole
+    }
+
+    /// Sets the feedback pole clamped to `0.90..=0.9995`, defaulting on `NaN`.
+    pub fn set_pole(&mut self, pole: f32) {
+        self.pole = sanitize_pole(pole);
+    }
 }
 
 impl Default for DcBlocker {
