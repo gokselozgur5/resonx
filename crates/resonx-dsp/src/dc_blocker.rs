@@ -87,6 +87,7 @@ impl Default for DcBlocker {
 #[cfg(test)]
 mod tests {
     use super::DcBlocker;
+    use crate::math::{abs_f32, fast_sin, TAU};
 
     #[test]
     fn test_dc_blocker_pole_clamping_and_non_finite() {
@@ -124,5 +125,46 @@ mod tests {
         assert!(blocker.process_sample(f32::MAX).is_finite());
         assert_eq!(blocker.process_sample(-f32::MAX), 0.0);
         assert!(blocker.process_sample(0.1).is_finite());
+    }
+
+    #[test]
+    fn test_dc_blocker_rejects_dc_offset() {
+        let mut blocker = DcBlocker::new();
+        let mut last = blocker.process_sample(0.75);
+        assert_eq!(last, 0.75);
+        for _ in 1..4096 {
+            last = blocker.process_sample(0.75);
+        }
+        assert!(abs_f32(last) < 1e-6);
+
+        let mut fast = DcBlocker::with_pole(0.90);
+        let mut fast_last = 0.0;
+        for _ in 0..256 {
+            fast_last = fast.process_sample(-0.75);
+        }
+        assert!(abs_f32(fast_last) < 1e-6);
+    }
+
+    #[test]
+    fn test_dc_blocker_passes_ac_signal() {
+        let mut blocker = DcBlocker::new();
+        let phase_inc = TAU * 1000.0 / 44_100.0;
+        for i in 0..2500 {
+            let sample = 0.3 + 0.5 * fast_sin(i as f32 * phase_inc);
+            let _ = blocker.process_sample(sample);
+        }
+
+        let mut sum = 0.0;
+        let mut peak = 0.0;
+        for i in 2500..2941 {
+            let out = blocker.process_sample(0.3 + 0.5 * fast_sin(i as f32 * phase_inc));
+            sum += out;
+            let mag = abs_f32(out);
+            if mag > peak {
+                peak = mag;
+            }
+        }
+        assert!(abs_f32(sum / 441.0) < 1e-2);
+        assert!(peak > 0.49 && peak < 0.51);
     }
 }
