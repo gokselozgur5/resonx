@@ -65,6 +65,38 @@ impl SampleAndHold {
     pub fn value(&self) -> f32 {
         self.value
     }
+
+    #[inline]
+    fn period_samples(&self) -> f32 {
+        self.sample_rate_hz / self.rate_hz
+    }
+
+    #[inline]
+    fn clamp_countdown(&mut self) {
+        let period = self.period_samples();
+        if self.samples_until_step > period {
+            self.samples_until_step = period;
+        }
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz =
+            sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ);
+        self.clamp_countdown();
+    }
+
+    /// Sets stepped modulation rate in Hertz clamped to `0.1..=100.0`, defaulting on `NaN`.
+    pub fn set_rate_hz(&mut self, rate_hz: f32) {
+        self.rate_hz = sanitize_param(rate_hz, 0.1, 100.0, DEFAULT_RATE_HZ);
+        self.clamp_countdown();
+    }
+
+    /// Sets the PRNG seed (substituting default on `0`) and aligns internal RNG state.
+    pub fn set_seed(&mut self, seed: u64) {
+        self.seed = sanitize_seed(seed);
+        self.rng_state = self.seed;
+    }
 }
 
 impl Default for SampleAndHold {
