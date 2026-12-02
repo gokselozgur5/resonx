@@ -193,4 +193,32 @@ mod tests {
         sh.set_seed(0);
         assert_eq!(sh.seed(), DEFAULT_SEED);
     }
+
+    #[test]
+    fn test_sample_and_hold_stepped_duration_and_rate_updates() {
+        let mut sh = SH::new(1_000.0, 1_337);
+        sh.set_rate_hz(100.0);
+        let mut buf = [0.0; 30];
+        sh.fill_block(&mut buf);
+        for chunk in buf.chunks_exact(10) {
+            assert!(chunk.iter().all(|&x| x == chunk[0]));
+        }
+        assert_ne!(buf[0], buf[10]);
+        assert_ne!(buf[10], buf[20]);
+
+        let mut slow = SH::new(1_000.0, 42);
+        slow.set_rate_hz(0.1);
+        let initial = slow.next_sample();
+        slow.set_rate_hz(100.0);
+        assert!((0..10).any(|_| slow.next_sample() != initial));
+
+        let mut sub = SH::new(1.0, 42);
+        sub.set_rate_hz(100.0);
+        assert_ne!(sub.next_sample(), sub.next_sample());
+        sub.set_sample_rate_hz(1_000.0);
+        let held = sub.next_sample();
+        for _ in 0..9 {
+            assert_eq!(sub.next_sample(), held);
+        }
+    }
 }
