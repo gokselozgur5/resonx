@@ -124,3 +124,44 @@ impl Default for Wavefolder {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Wavefolder;
+
+    #[test]
+    fn test_wavefolder_parameter_clamping_and_non_finite() {
+        let mut wf = Wavefolder::new();
+        assert_eq!(wf, Wavefolder::default());
+        assert_eq!((wf.drive(), wf.symmetry(), wf.mix()), (2.0, 0.0, 1.0));
+        for (d, s, m, ed, es, em) in [
+            (0.0_f32, -2.0, -0.5, 1.0_f32, -0.5_f32, 0.0_f32),
+            (f32::NEG_INFINITY, f32::NEG_INFINITY, -0.0, 1.0, -0.5, 0.0),
+            (f32::NAN, f32::NAN, f32::NAN, 2.0, 0.0, 1.0),
+            (99.0, -0.0, 2.5, 10.0, 0.0, 1.0),
+            (f32::INFINITY, f32::INFINITY, f32::INFINITY, 10.0, 0.5, 1.0),
+            (4.5, 0.25, 0.6, 4.5, 0.25, 0.6),
+        ] {
+            let p = Wavefolder::with_params(d, s, m);
+            assert_eq!(
+                (
+                    p.drive().to_bits(),
+                    p.symmetry().to_bits(),
+                    p.mix().to_bits()
+                ),
+                (ed.to_bits(), es.to_bits(), em.to_bits())
+            );
+            wf.set_drive(d);
+            wf.set_symmetry(s);
+            wf.set_mix(m);
+            assert_eq!(
+                (
+                    wf.drive().to_bits(),
+                    wf.symmetry().to_bits(),
+                    wf.mix().to_bits()
+                ),
+                (ed.to_bits(), es.to_bits(), em.to_bits())
+            );
+        }
+    }
+}
