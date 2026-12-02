@@ -87,6 +87,28 @@ impl TransientShaper {
         self.fast_env.reset();
         self.slow_env.reset();
     }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        self.fast_env.set_sample_rate_hz(self.sample_rate_hz);
+        self.slow_env.set_sample_rate_hz(self.sample_rate_hz);
+    }
+
+    /// Sets attack shaping amount clamped to `-1.0..=1.0`, defaulting to `0.0` on `NaN`.
+    pub fn set_attack(&mut self, attack: f32) {
+        self.attack = sanitize_param(attack, -1.0, 1.0, 0.0);
+    }
+
+    /// Sets sustain shaping amount clamped to `-1.0..=1.0`, defaulting to `0.0` on `NaN`.
+    pub fn set_sustain(&mut self, sustain: f32) {
+        self.sustain = sanitize_param(sustain, -1.0, 1.0, 0.0);
+    }
 }
 
 impl Default for TransientShaper {
