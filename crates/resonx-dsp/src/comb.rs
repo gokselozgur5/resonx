@@ -1,0 +1,42 @@
+//! Zero-allocation no_std damped feedback comb filter.
+
+use crate::math::clamp_f32;
+
+const MIN_DELAY_SAMPLES: f32 = 1.0;
+const DEFAULT_FEEDBACK: f32 = 0.7;
+const DEFAULT_DAMPING: f32 = 0.2;
+
+#[inline]
+fn max_delay<const N: usize>() -> f32 {
+    N.saturating_sub(1).max(1) as f32
+}
+
+#[inline]
+fn default_delay<const N: usize>() -> f32 {
+    clamp_f32((N / 2) as f32, MIN_DELAY_SAMPLES, max_delay::<N>())
+}
+
+/// Fixed-capacity zero-allocation damped feedback comb filter.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CombFilter<const N: usize> {
+    buffer: [f32; N],
+    write_idx: usize,
+    delay_samples: f32,
+    feedback: f32,
+    damping: f32,
+    filter_store: f32,
+}
+
+impl<const N: usize> CombFilter<N> {
+    /// Creates a damped comb filter with half-capacity delay, `0.7` feedback, and `0.2` damping.
+    pub fn new() -> Self {
+        Self {
+            buffer: [0.0; N],
+            write_idx: 0,
+            delay_samples: default_delay::<N>(),
+            feedback: DEFAULT_FEEDBACK,
+            damping: DEFAULT_DAMPING,
+            filter_store: 0.0,
+        }
+    }
+}

@@ -4,6 +4,7 @@
 pub mod auto_pan;
 pub mod bitcrusher;
 pub mod chorus;
+pub mod comb;
 pub mod compressor;
 pub mod dc_blocker;
 pub mod delay;
@@ -30,6 +31,7 @@ pub mod wavefolder;
 pub use auto_pan::AutoPan;
 pub use bitcrusher::BitCrusher;
 pub use chorus::StereoChorus;
+pub use comb::CombFilter;
 pub use compressor::Compressor;
 pub use dc_blocker::DcBlocker;
 pub use delay::StereoDelay;
