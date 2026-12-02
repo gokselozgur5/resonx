@@ -138,6 +138,39 @@ impl PinkNoise {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::{PinkNoise as PN, DEFAULT_SEED};
+
+    #[test]
+    fn test_pink_noise_zero_seed_fallback_and_gain_clamping() {
+        let mut pn = PN::new(0);
+        assert_eq!(pn, PN::default());
+        assert_eq!(pn.seed(), DEFAULT_SEED);
+        assert_eq!(pn.gain(), 1.0);
+        assert_eq!(PN::new(42).seed(), 42);
+
+        pn.set_seed(99);
+        assert_eq!(pn.seed(), 99);
+        pn.set_seed(0);
+        assert_eq!(pn.seed(), DEFAULT_SEED);
+
+        for (v, exp) in [
+            (-1.0_f32, 0.0_f32),
+            (f32::NEG_INFINITY, 0.0),
+            (-0.0, 0.0),
+            (3.0, 2.0),
+            (f32::INFINITY, 2.0),
+            (f32::NAN, 1.0),
+            (0.5, 0.5),
+            (2.0, 2.0),
+        ] {
+            pn.set_gain(v);
+            assert_eq!(pn.gain().to_bits(), exp.to_bits());
+        }
+    }
+}
+
 impl Default for PinkNoise {
     fn default() -> Self {
         Self::new(DEFAULT_SEED)
