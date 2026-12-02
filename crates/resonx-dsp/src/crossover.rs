@@ -268,4 +268,18 @@ mod tests {
         }
         assert!(abs_f32(impulse_energy - 1.0) < 1e-3);
     }
+
+    #[test]
+    fn test_crossover_zero_input_silence_and_finite_safety() {
+        let mut z = C2B::default();
+        for bad in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let (lo, hi) = z.process_sample(bad);
+            assert_eq!((lo.to_bits(), hi.to_bits()), (0, 0));
+        }
+        assert_eq!(z, C2B::default());
+        for extreme in [f32::MAX, -f32::MAX, 0.1] {
+            let (lo, hi) = z.process_sample(extreme);
+            assert!(lo.is_finite() && hi.is_finite());
+        }
+    }
 }
