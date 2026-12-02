@@ -43,4 +43,30 @@ impl SlewLimiter {
             fall_step: step,
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the rising slew time constant in milliseconds (`0.0..=5000.0`).
+    pub fn rise_time_ms(&self) -> f32 {
+        self.rise_time_ms
+    }
+
+    /// Returns the falling slew time constant in milliseconds (`0.0..=5000.0`).
+    pub fn fall_time_ms(&self) -> f32 {
+        self.fall_time_ms
+    }
+
+    /// Returns the current slew-limited output value.
+    pub fn value(&self) -> f32 {
+        self.value
+    }
+}
+
+impl Default for SlewLimiter {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
 }
