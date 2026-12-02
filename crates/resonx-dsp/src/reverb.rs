@@ -3,6 +3,9 @@
 const MAX_COMB_LEN: usize = 1408;
 const MAX_ALLPASS_LEN: usize = 600;
 const ALLPASS_FEEDBACK: f32 = 0.5;
+const STEREO_SPREAD: usize = 23;
+const COMB_TUNINGS: [usize; 4] = [1116, 1188, 1277, 1356];
+const ALLPASS_TUNINGS: [usize; 2] = [556, 441];
 
 #[inline]
 fn sanitize_sample(sample: f32) -> f32 {
@@ -75,5 +78,42 @@ impl Allpass {
         self.buffer[self.idx] = feed;
         self.idx = (self.idx + 1) % self.len;
         delayed - feed * ALLPASS_FEEDBACK
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct ReverbChannel {
+    combs: [DampedComb; 4],
+    allpasses: [Allpass; 2],
+}
+
+impl ReverbChannel {
+    fn new(spread: usize) -> Self {
+        Self {
+            combs: COMB_TUNINGS.map(|len| DampedComb::new(len + spread)),
+            allpasses: ALLPASS_TUNINGS.map(|len| Allpass::new(len + spread)),
+        }
+    }
+
+    fn reset(&mut self) {
+        for comb in &mut self.combs {
+            comb.reset();
+        }
+        for allpass in &mut self.allpasses {
+            allpass.reset();
+        }
+    }
+
+    #[inline]
+    fn process(&mut self, input: f32, room_size: f32, damping: f32) -> f32 {
+        let mut sum = 0.0;
+        for comb in &mut self.combs {
+            sum += comb.process(input, room_size, damping);
+        }
+        let mut out = sum * 0.25;
+        for allpass in &mut self.allpasses {
+            out = allpass.process(out);
+        }
+        out
     }
 }
