@@ -8,7 +8,11 @@ const MAX_SAMPLE_RATE_HZ: f32 = 384_000.0;
 const MIN_RATE_HZ: f32 = 0.05;
 const MAX_RATE_HZ: f32 = 10.0;
 const DEFAULT_RATE_HZ: f32 = 0.6;
+const MIN_SWEEP_LOW_HZ: f32 = 100.0;
+const MAX_SWEEP_LOW_HZ: f32 = 4000.0;
 const DEFAULT_MIN_FREQ_HZ: f32 = 300.0;
+const MIN_SWEEP_HIGH_HZ: f32 = 200.0;
+const MAX_SWEEP_HIGH_HZ: f32 = 12_000.0;
 const DEFAULT_MAX_FREQ_HZ: f32 = 3000.0;
 const MIN_FEEDBACK: f32 = -0.9;
 const MAX_FEEDBACK: f32 = 0.9;
@@ -98,6 +102,26 @@ impl Phaser {
     /// Sets LFO modulation rate clamped to `0.05..=10.0` Hz, defaulting on `NaN`.
     pub fn set_rate_hz(&mut self, rate_hz: f32) {
         self.rate_hz = sanitize_param(rate_hz, MIN_RATE_HZ, MAX_RATE_HZ, DEFAULT_RATE_HZ);
+    }
+
+    /// Sets minimum sweep frequency clamped to `100.0..=4000.0` Hz, defaulting on `NaN`.
+    pub fn set_min_freq_hz(&mut self, min_freq_hz: f32) {
+        self.min_freq_hz = sanitize_param(
+            min_freq_hz,
+            MIN_SWEEP_LOW_HZ,
+            MAX_SWEEP_LOW_HZ,
+            DEFAULT_MIN_FREQ_HZ,
+        );
+    }
+
+    /// Sets maximum sweep frequency clamped to `200.0..=12000.0` Hz, defaulting on `NaN`.
+    pub fn set_max_freq_hz(&mut self, max_freq_hz: f32) {
+        self.max_freq_hz = sanitize_param(
+            max_freq_hz,
+            MIN_SWEEP_HIGH_HZ,
+            MAX_SWEEP_HIGH_HZ,
+            DEFAULT_MAX_FREQ_HZ,
+        );
     }
 
     /// Sets feedback gain clamped to `-0.9..=0.9`, defaulting on `NaN`.
