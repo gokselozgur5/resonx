@@ -398,4 +398,43 @@ mod tests {
         let damped = render(0.992, 1.0);
         assert!(mean_sq(&damped[1800..2400]) < mean_sq(&bright[1800..2400]) * 0.5);
     }
+
+    #[test]
+    fn test_karplus_strong_reset_and_block_parity() {
+        let mut ks = KS::<1024>::new(48_000.0);
+        ks.set_decay(0.985);
+        ks.set_damping(0.4);
+        let fresh = ks.clone();
+
+        ks.trigger(330.0, 0.85);
+        let mut block_ks = ks.clone();
+        let mut expected = [0.0; 256];
+        for s in &mut expected {
+            *s = ks.process_sample();
+        }
+        let mut block = [0.0; 256];
+        block_ks.process_block(&mut block);
+        assert!(block
+            .iter()
+            .zip(expected.iter())
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert_eq!(block_ks, ks);
+
+        ks.reset();
+        assert_eq!(ks, fresh);
+        for _ in 0..32 {
+            assert_eq!(ks.process_sample().to_bits(), 0);
+        }
+        ks.trigger(330.0, 0.85);
+        let mut replayed = [0.0; 256];
+        ks.process_block(&mut replayed);
+        assert!(replayed
+            .iter()
+            .zip(expected.iter())
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+
+        let mut zero_buf = [0.5, f32::NAN];
+        KS::<0>::default().process_block(&mut zero_buf);
+        assert!(zero_buf.iter().all(|s| s.to_bits() == 0));
+    }
 }
