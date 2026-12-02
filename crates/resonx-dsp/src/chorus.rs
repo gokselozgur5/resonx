@@ -259,4 +259,49 @@ mod tests {
             "expected stereo divergence, got {max_diff}"
         );
     }
+
+    #[test]
+    fn test_stereo_chorus_zero_input_reset_and_block_parity() {
+        let mut frame_chorus = StereoChorus::<16>::new(1_000.0);
+        frame_chorus.set_rate_hz(4.0);
+        frame_chorus.set_base_delay_samples(6.0);
+        frame_chorus.set_depth_samples(3.0);
+        frame_chorus.set_mix(0.75);
+
+        for _ in 0..32 {
+            assert_eq!(frame_chorus.process_frame(0.0, -0.0), (0.0, 0.0));
+        }
+        frame_chorus.reset();
+        let mut block_chorus = frame_chorus.clone();
+
+        let mut left = [1.0, f32::NAN, -0.5, 0.25, 0.0, f32::INFINITY];
+        let mut right = [0.0, -0.5, 0.5, f32::NEG_INFINITY];
+        let mut expected_l = left;
+        let mut expected_r = right;
+        for (l, r) in expected_l.iter_mut().zip(expected_r.iter_mut()) {
+            (*l, *r) = frame_chorus.process_frame(*l, *r);
+        }
+
+        block_chorus.process_block(&mut left, &mut right);
+        assert_eq!(&left[..4], &expected_l[..4]);
+        assert_eq!(right, expected_r);
+        assert!(left[..4].iter().chain(right.iter()).all(|s| s.is_finite()));
+        assert_eq!(left[4], 0.0);
+        assert_eq!(left[5], f32::INFINITY);
+
+        block_chorus.reset();
+        for _ in 0..16 {
+            assert_eq!(block_chorus.process_frame(0.0, 0.0), (0.0, 0.0));
+        }
+        block_chorus.reset();
+        let mut fresh = StereoChorus::<16>::new(1_000.0);
+        fresh.set_rate_hz(4.0);
+        fresh.set_base_delay_samples(6.0);
+        fresh.set_depth_samples(3.0);
+        fresh.set_mix(0.75);
+        assert_eq!(
+            block_chorus.process_frame(0.6, -0.3),
+            fresh.process_frame(0.6, -0.3)
+        );
+    }
 }
