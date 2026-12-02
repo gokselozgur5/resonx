@@ -186,6 +186,7 @@ impl Default for HarmonicExciter {
 #[cfg(test)]
 mod tests {
     use super::HarmonicExciter as HE;
+    use crate::math::{abs_f32, fast_cos, fast_sin, TAU};
 
     type Spec = (fn(&mut HE, f32), fn(&HE) -> f32, [f32; 4]);
 
@@ -228,5 +229,51 @@ mod tests {
                 assert_eq!(get(&ex).to_bits(), exp.to_bits());
             }
         }
+    }
+
+    fn tone_mag_sq(buf: &[f32], freq_hz: f32, sr: f32) -> f32 {
+        let (mut re, mut im) = (0.0_f32, 0.0_f32);
+        for (i, &x) in buf.iter().enumerate() {
+            let w = TAU * freq_hz * (i as f32) / sr;
+            re += x * fast_cos(w);
+            im += x * fast_sin(w);
+        }
+        re * re + im * im
+    }
+
+    fn render_tone(cutoff: f32, drive: f32, mix: f32, freq_hz: f32) -> [f32; 1200] {
+        let mut ex = HE::new(48_000.0);
+        ex.set_cutoff_hz(cutoff);
+        ex.set_drive(drive);
+        ex.set_mix(mix);
+        let step = TAU * freq_hz / 48_000.0;
+        for i in 0..1200 {
+            let _ = ex.process_sample(0.6 * fast_sin(i as f32 * step));
+        }
+        let mut out = [0.0_f32; 1200];
+        for (i, s) in out.iter_mut().enumerate() {
+            *s = ex.process_sample(0.6 * fast_sin((i + 1200) as f32 * step));
+        }
+        out
+    }
+
+    #[test]
+    fn test_harmonic_exciter_high_frequency_harmonic_generation() {
+        let dry = render_tone(2_500.0, 7.0, 0.0, 4_000.0);
+        let lo = render_tone(2_500.0, 1.2, 0.5, 4_000.0);
+        let hi = render_tone(2_500.0, 7.0, 0.5, 4_000.0);
+        assert!(abs_f32(dry[0] - 0.6 * fast_sin(TAU * 4_000.0 * 1200.0 / 48_000.0)) < 1e-6);
+        let (dry_h2, lo_h2, lo_h3) = (
+            tone_mag_sq(&dry, 8_000.0, 48_000.0),
+            tone_mag_sq(&lo, 8_000.0, 48_000.0),
+            tone_mag_sq(&lo, 12_000.0, 48_000.0),
+        );
+        let (hi_h2, hi_h3) = (
+            tone_mag_sq(&hi, 8_000.0, 48_000.0),
+            tone_mag_sq(&hi, 12_000.0, 48_000.0),
+        );
+        assert!(dry_h2 < 1e-2 && lo_h2 > 10.0 && hi_h2 > lo_h2 * 2.0);
+        assert!(hi_h3 > 100.0 && hi_h3 > lo_h3 * 10.0);
+        assert!(tone_mag_sq(&hi, 0.0, 48_000.0) < 1.0);
     }
 }
