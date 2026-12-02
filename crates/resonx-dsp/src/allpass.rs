@@ -157,3 +157,50 @@ impl Default for BiquadAllpass {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::BiquadAllpass as AP;
+
+    type Case = (fn(&mut AP, f32), fn(&AP) -> f32, [f32; 4]);
+
+    #[test]
+    #[allow(clippy::approx_constant)]
+    fn test_biquad_allpass_parameter_clamping_and_non_finite() {
+        let mut ap = AP::new(f32::NAN);
+        assert_eq!(ap, AP::default());
+        assert_eq!(
+            (ap.sample_rate_hz(), ap.freq_hz(), ap.q()),
+            (44_100.0, 1_000.0, 0.7071)
+        );
+        assert_eq!(AP::new(0.0).sample_rate_hz(), 1.0);
+        assert_eq!(AP::new(f32::INFINITY).sample_rate_hz(), 384_000.0);
+        let cases: [Case; 3] = [
+            (
+                AP::set_sample_rate_hz,
+                AP::sample_rate_hz,
+                [1.0, 384_000.0, 44_100.0, 48_000.0],
+            ),
+            (
+                AP::set_freq_hz,
+                AP::freq_hz,
+                [20.0, 20_000.0, 1_000.0, 2_500.0],
+            ),
+            (AP::set_q, AP::q, [0.1, 20.0, 0.7071, 4.5]),
+        ];
+        for (set, get, [lo, hi, def, mid]) in cases {
+            for (v, exp) in [
+                (lo - 10.0, lo),
+                (f32::NEG_INFINITY, lo),
+                (hi + 10.0, hi),
+                (f32::INFINITY, hi),
+                (f32::NAN, def),
+                (-0.0, lo),
+                (mid, mid),
+            ] {
+                set(&mut ap, v);
+                assert_eq!(get(&ap).to_bits(), exp.to_bits());
+            }
+        }
+    }
+}
