@@ -157,6 +157,21 @@ impl Default for TiltEq {
 #[cfg(test)]
 mod tests {
     use super::TiltEq;
+    use crate::math::{abs_f32, fast_sin, TAU};
+
+    fn tone_energy(eq: &mut TiltEq, freq_hz: f32) -> f32 {
+        eq.reset();
+        let step = TAU * freq_hz / eq.sample_rate_hz();
+        for n in 0..1024 {
+            let _ = eq.process_sample(fast_sin(n as f32 * step));
+        }
+        let mut acc = 0.0_f32;
+        for n in 1024..2048 {
+            let y = eq.process_sample(fast_sin(n as f32 * step));
+            acc += y * y;
+        }
+        acc / 1024.0
+    }
 
     type ParamCase = (fn(&mut TiltEq, f32), fn(&TiltEq) -> f32, [f32; 4]);
 
@@ -207,5 +222,36 @@ mod tests {
                 assert_eq!(get(&eq).to_bits(), exp.to_bits());
             }
         }
+    }
+
+    #[test]
+    fn test_tilt_eq_flat_passthrough_and_spectral_tilt() {
+        let mut eq = TiltEq::new(44_100.0);
+        for s in [0.37, -0.82, 0.125, -0.05] {
+            assert_eq!(eq.process_sample(s).to_bits(), s.to_bits());
+        }
+
+        eq.set_tilt_db(6.0);
+        let (low_pos, piv_pos, high_pos) = (
+            tone_energy(&mut eq, 100.0),
+            tone_energy(&mut eq, 1000.0),
+            tone_energy(&mut eq, 8000.0),
+        );
+        assert!(low_pos < 0.25 && abs_f32(piv_pos - 0.5) < 0.02 && high_pos > 1.5);
+
+        eq.set_tilt_db(-6.0);
+        let (low_neg, piv_neg, high_neg) = (
+            tone_energy(&mut eq, 100.0),
+            tone_energy(&mut eq, 1000.0),
+            tone_energy(&mut eq, 8000.0),
+        );
+        assert!(low_neg > 1.5 && abs_f32(piv_neg - 0.5) < 0.02 && high_neg < 0.25);
+
+        eq.set_tilt_db(6.0);
+        eq.set_pivot_hz(250.0);
+        let shifted_boost = tone_energy(&mut eq, 1000.0);
+        eq.set_pivot_hz(4000.0);
+        let shifted_cut = tone_energy(&mut eq, 1000.0);
+        assert!(shifted_boost > 1.0 && shifted_cut < 0.25);
     }
 }
