@@ -135,3 +135,38 @@ impl Default for Crossfader {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CrossfadeCurve, Crossfader};
+
+    #[test]
+    fn test_crossfader_defaults_clamping_and_setters() {
+        let mut xf = Crossfader::new();
+        assert_eq!(xf, Crossfader::default());
+        assert_eq!(xf.curve(), CrossfadeCurve::default());
+        assert_eq!(xf.curve(), CrossfadeCurve::EqualPower);
+        assert_eq!(xf.position(), 0.5);
+
+        for (raw, expected) in [
+            (-1.0_f32, 0.0_f32),
+            (f32::NEG_INFINITY, 0.0),
+            (-0.0, 0.0),
+            (2.5, 1.0),
+            (f32::INFINITY, 1.0),
+            (f32::NAN, 0.5),
+            (0.25, 0.25),
+        ] {
+            let built = Crossfader::with_curve(CrossfadeCurve::Linear, raw);
+            assert_eq!(built.curve(), CrossfadeCurve::Linear);
+            assert_eq!(built.position().to_bits(), expected.to_bits());
+            xf.set_position(raw);
+            assert_eq!(xf.position().to_bits(), expected.to_bits());
+        }
+
+        xf.set_curve(CrossfadeCurve::Linear);
+        assert_eq!(xf.curve(), CrossfadeCurve::Linear);
+        xf.set_curve(CrossfadeCurve::EqualPower);
+        assert_eq!(xf.curve(), CrossfadeCurve::EqualPower);
+    }
+}
