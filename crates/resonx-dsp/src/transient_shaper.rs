@@ -66,6 +66,27 @@ impl TransientShaper {
             slow_env: make_follower(sr, SLOW_ATTACK_MS, SLOW_RELEASE_MS),
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the attack shaping amount in `-1.0..=1.0`.
+    pub fn attack(&self) -> f32 {
+        self.attack
+    }
+
+    /// Returns the sustain shaping amount in `-1.0..=1.0`.
+    pub fn sustain(&self) -> f32 {
+        self.sustain
+    }
+
+    /// Resets both fast and slow envelope states without altering parameters.
+    pub fn reset(&mut self) {
+        self.fast_env.reset();
+        self.slow_env.reset();
+    }
 }
 
 impl Default for TransientShaper {
