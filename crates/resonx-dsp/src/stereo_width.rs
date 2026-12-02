@@ -108,6 +108,7 @@ impl Default for StereoWidth {
 #[cfg(test)]
 mod tests {
     use super::StereoWidth;
+    use crate::math::abs_f32;
 
     #[test]
     fn test_stereo_width_parameter_clamping_and_non_finite() {
@@ -144,5 +145,32 @@ mod tests {
             sw.set_balance(b);
             assert_eq!(sw.balance().to_bits(), exp_b.to_bits());
         }
+    }
+
+    #[test]
+    fn test_stereo_width_mono_unity_and_widened_stereo() {
+        let mono = StereoWidth::with_params(0.0, 0.0);
+        assert_eq!(mono.process_frame(0.8, 0.2), (0.5, 0.5));
+        assert_eq!(mono.process_frame(0.75, -0.75), (0.0, 0.0));
+        assert_eq!(mono.process_frame(-0.4, -0.2), (-0.3, -0.3));
+
+        let unity = StereoWidth::with_params(1.0, 0.0);
+        for (in_l, in_r) in [(0.65, -0.35), (-0.8, 0.25), (0.0, 0.5), (-0.7, -0.7)] {
+            let (out_l, out_r) = unity.process_frame(in_l, in_r);
+            assert!(abs_f32(out_l - in_l) < 1e-6);
+            assert!(abs_f32(out_r - in_r) < 1e-6);
+        }
+
+        let wide = StereoWidth::with_params(2.0, 0.0);
+        assert_eq!(wide.process_frame(0.6, 0.6), (0.6, 0.6));
+        assert_eq!(wide.process_frame(0.4, -0.4), (0.8, -0.8));
+        let (wl, wr) = wide.process_frame(0.8, 0.2);
+        assert!(abs_f32(wl - 1.1) < 1e-6 && abs_f32(wr + 0.1) < 1e-6);
+        let (ll, lr) = wide.process_frame(0.8, 0.0);
+        assert!(abs_f32(ll - 1.2) < 1e-6 && abs_f32(lr + 0.4) < 1e-6);
+
+        let narrow = StereoWidth::with_params(0.5, 0.0);
+        let (nl, nr) = narrow.process_frame(0.8, 0.0);
+        assert!(abs_f32(nl - 0.6) < 1e-6 && abs_f32(nr - 0.2) < 1e-6);
     }
 }
