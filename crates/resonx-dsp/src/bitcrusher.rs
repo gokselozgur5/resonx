@@ -93,6 +93,12 @@ impl BitCrusher {
         self.mix = sanitize_f32(mix, 0.0, 1.0, 1.0);
     }
 
+    /// Resets the sample-and-hold state without altering configured parameters.
+    pub fn reset(&mut self) {
+        self.held_sample = 0.0;
+        self.hold_counter = 0;
+    }
+
     /// Processes a single mono audio sample without allocating.
     #[inline]
     pub fn process_sample(&mut self, input: f32) -> f32 {
@@ -107,6 +113,13 @@ impl BitCrusher {
             0.0
         } else {
             out
+        }
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
         }
     }
 }
