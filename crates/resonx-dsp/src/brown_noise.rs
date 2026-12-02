@@ -179,4 +179,33 @@ mod tests {
         }
         assert!(seen_pos && seen_neg && seen_diff);
     }
+
+    #[test]
+    fn test_brown_noise_reset_and_block_parity() {
+        let mut sample_bn = BN::new(0xCAFE_BABE);
+        sample_bn.set_gain(1.35);
+        let fresh = sample_bn;
+        let mut block_bn = sample_bn;
+
+        let mut expected = [0.0; 256];
+        for s in &mut expected {
+            *s = sample_bn.next_sample();
+        }
+        let mut block = [0.0; 256];
+        block_bn.fill_block(&mut block);
+        assert!(block
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert_eq!(block_bn, sample_bn);
+
+        block_bn.reset();
+        assert_eq!(block_bn, fresh);
+        let mut replayed = [0.0; 256];
+        block_bn.fill_block(&mut replayed);
+        assert!(replayed
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
 }
