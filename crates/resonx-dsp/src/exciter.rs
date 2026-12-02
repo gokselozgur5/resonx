@@ -182,3 +182,51 @@ impl Default for HarmonicExciter {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::HarmonicExciter as HE;
+
+    type Spec = (fn(&mut HE, f32), fn(&HE) -> f32, [f32; 4]);
+
+    #[test]
+    fn test_harmonic_exciter_parameter_clamping_and_non_finite() {
+        let mut ex = HE::default();
+        assert_eq!(ex, HE::new(44_100.0));
+        assert_eq!(
+            (ex.sample_rate_hz(), ex.cutoff_hz(), ex.drive(), ex.mix()),
+            (44_100.0, 3_500.0, 2.5, 0.3)
+        );
+        for (sr, exp) in [(f32::NAN, 44_100.0), (0.0, 1.0), (5e5, 384_000.0)] {
+            assert_eq!(HE::new(sr).sample_rate_hz(), exp);
+        }
+        let specs: [Spec; 4] = [
+            (
+                HE::set_sample_rate_hz,
+                HE::sample_rate_hz,
+                [1.0, 384_000.0, 44_100.0, 48_000.0],
+            ),
+            (
+                HE::set_cutoff_hz,
+                HE::cutoff_hz,
+                [1_000.0, 12_000.0, 3_500.0, 6_400.0],
+            ),
+            (HE::set_drive, HE::drive, [1.0, 8.0, 2.5, 5.25]),
+            (HE::set_mix, HE::mix, [0.0, 1.0, 0.3, 0.65]),
+        ];
+        for (set, get, [lo, hi, def, mid]) in specs {
+            for (v, exp) in [
+                (lo - 10.0, lo),
+                (f32::NEG_INFINITY, lo),
+                (hi + 10.0, hi),
+                (f32::INFINITY, hi),
+                (f32::NAN, def),
+                (-0.0, if lo <= 0.0 { 0.0 } else { lo }),
+                (mid, mid),
+            ] {
+                set(&mut ex, v);
+                assert_eq!(get(&ex).to_bits(), exp.to_bits());
+            }
+        }
+    }
+}
