@@ -215,4 +215,43 @@ mod tests {
         assert_eq!(zero_cap.delay_samples(), 0);
         assert_eq!(zero_cap.process_frame(0.8, -0.4), (0.4, -0.2));
     }
+
+    #[test]
+    fn test_stereo_delay_impulse_timing_and_feedback_decay() {
+        let mut delay = StereoDelay::<4>::new();
+        delay.set_delay_samples(4);
+        delay.set_feedback(0.5);
+        delay.set_cross_feed(0.0);
+        delay.set_damping(0.0);
+        delay.set_mix(1.0);
+
+        assert_eq!(delay.process_frame(1.0, 0.0), (0.0, 0.0));
+        for frame in 1..=12 {
+            let (l, r) = delay.process_frame(0.0, 0.0);
+            let expected_l = match frame {
+                4 => 1.0,
+                8 => 0.5,
+                12 => 0.25,
+                _ => 0.0,
+            };
+            assert!((l - expected_l).abs() < 1e-6, "frame {frame}: {l}");
+            assert_eq!(r, 0.0);
+        }
+    }
+
+    #[test]
+    fn test_stereo_delay_damping_attenuates_repeats() {
+        let mut delay = StereoDelay::<4>::new();
+        delay.set_delay_samples(2);
+        delay.set_feedback(0.8);
+        delay.set_damping(0.5);
+        delay.set_mix(1.0);
+
+        assert_eq!(delay.process_frame(1.0, 0.0), (0.0, 0.0));
+        assert_eq!(delay.process_frame(0.0, 0.0), (0.0, 0.0));
+        assert!((delay.process_frame(0.0, 0.0).0 - 1.0).abs() < 1e-6);
+        assert_eq!(delay.process_frame(0.0, 0.0), (0.0, 0.0));
+        let second_echo = delay.process_frame(0.0, 0.0).0;
+        assert!((second_echo - 0.4).abs() < 1e-6, "got {second_echo}");
+    }
 }
