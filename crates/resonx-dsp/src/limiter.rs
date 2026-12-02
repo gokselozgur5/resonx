@@ -1,6 +1,6 @@
 //! Zero-allocation soft-clipping saturator and master bus ceiling limiter.
 
-use crate::math::clamp_f32;
+use crate::math::{clamp_f32, fast_tanh};
 
 const MIN_DRIVE: f32 = 0.1;
 const MAX_DRIVE: f32 = 20.0;
@@ -68,6 +68,39 @@ impl SoftLimiter {
     /// Sets dry/wet mix clamped to `0.0..=1.0`, defaulting to `1.0` on NaN.
     pub fn set_mix(&mut self, mix: f32) {
         self.mix = sanitize_param(mix, 0.0, 1.0, 1.0);
+    }
+
+    /// Processes a single audio sample through the tanh saturator and ceiling clamp.
+    #[inline]
+    pub fn process_sample(&self, input: f32) -> f32 {
+        if input.is_nan() {
+            return 0.0;
+        }
+        if input.is_infinite() {
+            return if input.is_sign_positive() {
+                self.ceiling
+            } else {
+                -self.ceiling
+            };
+        }
+        if input == 0.0 {
+            return 0.0;
+        }
+        let driven = (input / self.ceiling) * self.drive;
+        let wet = fast_tanh(driven) * self.ceiling;
+        let mixed = if self.mix >= 1.0 {
+            wet
+        } else {
+            input * (1.0 - self.mix) + wet * self.mix
+        };
+        clamp_f32(mixed, -self.ceiling, self.ceiling)
+    }
+
+    /// Processes an audio buffer in place without allocating.
+    pub fn process_block(&self, buffer: &mut [f32]) {
+        for sample in buffer.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
