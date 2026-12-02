@@ -287,4 +287,29 @@ mod tests {
         assert!(fast_rel.gain_reduction_db() < slow_rel.gain_reduction_db());
         assert!(slow_rel.gain_reduction_db() < peak_gr);
     }
+
+    #[test]
+    fn test_compressor_reset_and_block_parity() {
+        let mut sample_comp = C::new(48_000.0);
+        sample_comp.set_threshold_db(-18.0);
+        sample_comp.set_ratio(6.0);
+        sample_comp.set_makeup_db(3.0);
+        let fresh = sample_comp;
+        let mut block_comp = sample_comp;
+
+        let mut block = [0.0, 0.5, -0.5, 0.1, f32::NAN, f32::INFINITY];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = sample_comp.process_sample(*s);
+        }
+        block_comp.process_block(&mut block);
+        assert_eq!(block, expected);
+        assert_eq!(
+            block_comp.gain_reduction_db(),
+            sample_comp.gain_reduction_db()
+        );
+
+        block_comp.reset();
+        assert_eq!(block_comp, fresh);
+    }
 }
