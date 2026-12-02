@@ -128,6 +128,7 @@ impl Default for EnvelopeFollower {
 #[cfg(test)]
 mod tests {
     use super::EnvelopeFollower as E;
+    use crate::math::abs_f32;
 
     fn check(e: &mut E, set: fn(&mut E, f32), get: fn(&E) -> f32, lo: f32, hi: f32, def: f32) {
         for (v, exp) in [
@@ -160,5 +161,31 @@ mod tests {
         );
         check(&mut e, E::set_attack_ms, E::attack_ms, 0.05, 500.0, 5.0);
         check(&mut e, E::set_release_ms, E::release_ms, 1.0, 2000.0, 50.0);
+    }
+
+    #[test]
+    fn test_envelope_follower_attack_rise_and_rectification() {
+        let mut neg = E::new(1_000.0);
+        neg.set_attack_ms(5.0);
+        let mut pos = neg;
+        let mut prev = 0.0;
+        for _ in 0..5 {
+            let out = neg.process_sample(-0.8);
+            assert_eq!(out, neg.level());
+            assert_eq!(out, pos.process_sample(0.8));
+            assert!(out > prev && out <= 0.8);
+            prev = out;
+        }
+        assert!(abs_f32(neg.level() - 0.8 * 0.632_120_55) < 0.02);
+
+        let mut fast = E::new(1_000.0);
+        fast.set_attack_ms(1.0);
+        let mut slow = fast;
+        slow.set_attack_ms(50.0);
+        for _ in 0..5 {
+            fast.process_sample(0.5);
+            slow.process_sample(0.5);
+        }
+        assert!(fast.level() > slow.level() && slow.level() > 0.0);
     }
 }
