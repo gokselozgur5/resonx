@@ -157,6 +157,14 @@ impl<const N: usize> StereoFlanger<N> {
         self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
     }
 
+    /// Clears delay buffers and resets LFO phase without altering parameters.
+    pub fn reset(&mut self) {
+        self.left_buf.fill(0.0);
+        self.right_buf.fill(0.0);
+        self.write_idx = 0;
+        self.lfo_phase = 0.0;
+    }
+
     /// Processes one stereo frame with feedback resonance and quadrature LFO modulation.
     #[inline]
     pub fn process_frame(&mut self, left: f32, right: f32) -> (f32, f32) {
@@ -189,6 +197,13 @@ impl<const N: usize> StereoFlanger<N> {
             self.lfo_phase -= self.lfo_phase.floor_approx();
         }
         (in_l * dry + wet_l * self.mix, in_r * dry + wet_r * self.mix)
+    }
+
+    /// Processes stereo audio buffers in place without allocating.
+    pub fn process_block(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            (*l, *r) = self.process_frame(*l, *r);
+        }
     }
 }
 
