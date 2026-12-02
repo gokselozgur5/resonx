@@ -139,6 +139,8 @@ impl Default for Crossfader {
 #[cfg(test)]
 mod tests {
     use super::{CrossfadeCurve, Crossfader};
+    use crate::math::abs_f32;
+    use core::f32::consts::FRAC_1_SQRT_2;
 
     #[test]
     fn test_crossfader_defaults_clamping_and_setters() {
@@ -191,5 +193,28 @@ mod tests {
         linear.set_curve(CrossfadeCurve::EqualPower);
         linear.set_position(0.5);
         assert!(linear.process_sample(1.0, 1.0) > 1.0);
+    }
+
+    #[test]
+    fn test_crossfader_equal_power_and_non_finite_inputs() {
+        let mid = Crossfader::with_curve(CrossfadeCurve::EqualPower, 0.5);
+        let gain_a = mid.process_sample(1.0, 0.0);
+        let gain_b = mid.process_sample(0.0, 1.0);
+        assert!(abs_f32(gain_a - FRAC_1_SQRT_2) < 1e-4);
+        assert!(abs_f32(gain_b - FRAC_1_SQRT_2) < 1e-4);
+        assert!(abs_f32(gain_a * gain_a + gain_b * gain_b - 1.0) < 1e-4);
+
+        for i in 0..=20 {
+            let xf = Crossfader::with_curve(CrossfadeCurve::EqualPower, (i as f32) / 20.0);
+            let ga = xf.process_sample(1.0, 0.0);
+            let gb = xf.process_sample(0.0, 1.0);
+            assert!(abs_f32(ga * ga + gb * gb - 1.0) < 2e-4);
+        }
+
+        assert_eq!(mid.process_sample(f32::NAN, 0.5), 0.5 * gain_b);
+        assert_eq!(mid.process_sample(0.5, f32::INFINITY), 0.5 * gain_a);
+        assert_eq!(mid.process_sample(f32::NEG_INFINITY, f32::NAN), 0.0);
+        assert_eq!(mid.process_sample(-0.0, -0.0).to_bits(), 0.0_f32.to_bits());
+        assert_eq!(mid.process_sample(f32::MAX, f32::MAX), 0.0);
     }
 }
