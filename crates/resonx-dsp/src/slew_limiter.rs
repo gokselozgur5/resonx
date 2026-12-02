@@ -256,4 +256,26 @@ mod tests {
         }
         assert_eq!(s.value().to_bits(), 0);
     }
+
+    #[test]
+    fn test_slew_limiter_reset_and_block_parity() {
+        let mut sample_slew = S::new(48_000.0);
+        sample_slew.set_rise_time_ms(2.0);
+        sample_slew.set_fall_time_ms(40.0);
+        let fresh = sample_slew;
+        let mut block_slew = sample_slew;
+
+        let mut block = [0.0, 0.5, -0.5, 0.1, f32::NAN, f32::INFINITY, -0.2];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = sample_slew.process_sample(*s);
+        }
+        block_slew.process_block(&mut block);
+        assert_eq!(block, expected);
+        assert_eq!(block_slew.value(), sample_slew.value());
+
+        block_slew.reset();
+        assert_eq!(block_slew, fresh);
+        assert_eq!(block_slew.value(), 0.0);
+    }
 }
