@@ -329,4 +329,42 @@ mod tests {
         assert!(z.process_sample(f32::MAX).is_finite());
         assert!(z.process_sample(-f32::MAX).is_finite());
     }
+
+    #[test]
+    fn test_sub_octave_reset_and_block_parity() {
+        let mut sample_so = SO::new(48_000.0);
+        sample_so.set_sub1_level(0.6);
+        sample_so.set_sub2_level(0.35);
+        sample_so.set_dry_level(0.75);
+        let fresh = sample_so;
+        let mut block_so = sample_so;
+
+        let mut block = [0.0_f32; 256];
+        for (i, s) in block.iter_mut().enumerate() {
+            *s = 0.65 * fast_sin(TAU * 320.0 * (i as f32) / 48_000.0);
+        }
+        block[100] = f32::NAN;
+        block[101] = f32::INFINITY;
+        let mut expected = block;
+        for s in &mut expected {
+            *s = sample_so.process_sample(*s);
+        }
+        let mut replayed = block;
+        block_so.process_block(&mut block);
+        assert!(block
+            .iter()
+            .zip(expected.iter())
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert_eq!(block_so, sample_so);
+
+        block_so.reset();
+        assert_eq!(block_so, fresh);
+        block_so.process_block(&mut []);
+        assert_eq!(block_so, fresh);
+        block_so.process_block(&mut replayed);
+        assert!(replayed
+            .iter()
+            .zip(expected.iter())
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
 }
