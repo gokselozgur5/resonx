@@ -36,6 +36,41 @@ impl NoiseGate {
             open: false,
         }
     }
+
+    /// Returns the configured sample rate in Hertz.
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the gate threshold in decibels (`-80.0..=0.0`).
+    pub fn threshold_db(&self) -> f32 {
+        self.threshold_db
+    }
+
+    /// Returns the attack time constant in milliseconds (`0.1..=100.0`).
+    pub fn attack_ms(&self) -> f32 {
+        self.attack_ms
+    }
+
+    /// Returns the hold duration in milliseconds (`0.0..=1000.0`).
+    pub fn hold_ms(&self) -> f32 {
+        self.hold_ms
+    }
+
+    /// Returns the release time constant in milliseconds (`5.0..=2000.0`).
+    pub fn release_ms(&self) -> f32 {
+        self.release_ms
+    }
+
+    /// Returns the current linear envelope gain in `0.0..=1.0`.
+    pub fn gain(&self) -> f32 {
+        self.gain
+    }
+
+    /// Returns whether the gate is open (signal above threshold or hold timer active).
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
 }
 
 impl Default for NoiseGate {
