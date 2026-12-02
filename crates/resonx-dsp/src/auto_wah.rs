@@ -187,6 +187,27 @@ impl AutoWah {
         );
         self.update_cutoff();
     }
+
+    /// Sets resonant quality factor clamped to `0.5..=20.0`, defaulting on `NaN`.
+    pub fn set_q(&mut self, q: f32) {
+        self.q = sanitize_param(q, MIN_Q, MAX_Q, DEFAULT_Q);
+    }
+
+    /// Sets envelope sensitivity clamped to `0.0..=10.0`, defaulting on `NaN`.
+    pub fn set_sensitivity(&mut self, sensitivity: f32) {
+        self.sensitivity = sanitize_param(
+            sensitivity,
+            MIN_SENSITIVITY,
+            MAX_SENSITIVITY,
+            DEFAULT_SENSITIVITY,
+        );
+        self.update_cutoff();
+    }
+
+    /// Sets dry/wet mix ratio clamped to `0.0..=1.0`, defaulting on `NaN`.
+    pub fn set_mix(&mut self, mix: f32) {
+        self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
+    }
 }
 
 impl Default for AutoWah {
