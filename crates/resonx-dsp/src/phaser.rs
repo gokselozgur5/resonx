@@ -1,6 +1,6 @@
 //! Zero-allocation no_std 4-stage allpass phaser modulator.
 
-use crate::math::clamp_f32;
+use crate::math::{abs_f32, clamp_f32, fast_cos, fast_sin, PI};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -30,10 +30,36 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     }
 }
 
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && abs_f32(sample) >= 1e-30 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn allpass_coeff(freq_hz: f32, sample_rate_hz: f32) -> f32 {
+    let angle = PI * clamp_f32(freq_hz, 0.0, sample_rate_hz * 0.49) / sample_rate_hz;
+    let cos_a = fast_cos(angle);
+    let tan_half = fast_sin(angle) / if cos_a > 1e-4 { cos_a } else { 1e-4 };
+    clamp_f32((tan_half - 1.0) / (tan_half + 1.0), -0.9999, 0.9999)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct AllpassStage {
     x1: f32,
     y1: f32,
+}
+
+impl AllpassStage {
+    #[inline]
+    fn process(&mut self, x: f32, a: f32) -> f32 {
+        let y = sanitize_sample(a * x + self.x1 - a * self.y1);
+        (self.x1, self.y1) = (x, y);
+        y
+    }
 }
 
 /// Zero-allocation 4-stage first-order allpass phaser with LFO sweep and feedback.
