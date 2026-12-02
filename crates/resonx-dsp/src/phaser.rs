@@ -5,9 +5,13 @@ use crate::math::clamp_f32;
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
 const MAX_SAMPLE_RATE_HZ: f32 = 384_000.0;
+const MIN_RATE_HZ: f32 = 0.05;
+const MAX_RATE_HZ: f32 = 10.0;
 const DEFAULT_RATE_HZ: f32 = 0.6;
 const DEFAULT_MIN_FREQ_HZ: f32 = 300.0;
 const DEFAULT_MAX_FREQ_HZ: f32 = 3000.0;
+const MIN_FEEDBACK: f32 = -0.9;
+const MAX_FEEDBACK: f32 = 0.9;
 const DEFAULT_FEEDBACK: f32 = 0.4;
 const DEFAULT_MIX: f32 = 0.5;
 
@@ -79,6 +83,31 @@ impl Phaser {
     /// Returns the dry/wet mix ratio in `0.0..=1.0`.
     pub fn mix(&self) -> f32 {
         self.mix
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+    }
+
+    /// Sets LFO modulation rate clamped to `0.05..=10.0` Hz, defaulting on `NaN`.
+    pub fn set_rate_hz(&mut self, rate_hz: f32) {
+        self.rate_hz = sanitize_param(rate_hz, MIN_RATE_HZ, MAX_RATE_HZ, DEFAULT_RATE_HZ);
+    }
+
+    /// Sets feedback gain clamped to `-0.9..=0.9`, defaulting on `NaN`.
+    pub fn set_feedback(&mut self, feedback: f32) {
+        self.feedback = sanitize_param(feedback, MIN_FEEDBACK, MAX_FEEDBACK, DEFAULT_FEEDBACK);
+    }
+
+    /// Sets dry/wet mix ratio clamped to `0.0..=1.0`, defaulting on `NaN`.
+    pub fn set_mix(&mut self, mix: f32) {
+        self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
     }
 }
 
