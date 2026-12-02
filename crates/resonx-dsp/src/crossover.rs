@@ -282,4 +282,44 @@ mod tests {
             assert!(lo.is_finite() && hi.is_finite());
         }
     }
+
+    fn assert_bits_eq(a: &[f32], b: &[f32]) {
+        assert_eq!(a.len(), b.len());
+        assert!(a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()));
+    }
+
+    #[test]
+    fn test_crossover_reset_block_parity_and_length_clamping() {
+        let mut sample_xo = C2B::new(48_000.0);
+        sample_xo.set_cutoff_hz(1_500.0);
+        let fresh = sample_xo;
+        let mut block_xo = sample_xo;
+
+        let input = [0.0, 0.7, -0.5, 0.35, f32::NAN, f32::INFINITY, -0.25, 0.8];
+        let (mut exp_lo, mut exp_hi) = ([0.0_f32; 8], [0.0_f32; 8]);
+        for (i, &x) in input.iter().enumerate() {
+            (exp_lo[i], exp_hi[i]) = sample_xo.process_sample(x);
+        }
+        let (mut got_lo, mut got_hi) = ([0.0_f32; 8], [0.0_f32; 8]);
+        block_xo.process_block(&input, &mut got_lo, &mut got_hi);
+        assert_bits_eq(&got_lo, &exp_lo);
+        assert_bits_eq(&got_hi, &exp_hi);
+        assert_eq!(block_xo, sample_xo);
+
+        block_xo.reset();
+        assert_eq!(block_xo, fresh);
+        block_xo.process_block(&[], &mut got_lo, &mut got_hi);
+        assert_eq!(block_xo, fresh);
+
+        let (mut short_lo, mut short_hi) = ([0.0_f32; 3], [0.0_f32; 5]);
+        block_xo.process_block(&input, &mut short_lo, &mut short_hi);
+        assert_bits_eq(&short_lo, &exp_lo[..3]);
+        assert_bits_eq(&short_hi[..3], &exp_hi[..3]);
+        assert!(short_hi[3..].iter().all(|&s| s.to_bits() == 0));
+
+        block_xo.reset();
+        block_xo.process_block(&input, &mut got_lo, &mut got_hi);
+        assert_bits_eq(&got_lo, &exp_lo);
+        assert_bits_eq(&got_hi, &exp_hi);
+    }
 }
