@@ -204,6 +204,7 @@ impl Default for SubOctave {
 #[cfg(test)]
 mod tests {
     use super::SubOctave as SO;
+    use crate::math::{abs_f32, fast_cos, fast_sin, TAU};
 
     type Spec = (fn(&mut SO, f32), fn(&SO) -> f32, [f32; 4]);
 
@@ -242,6 +243,47 @@ mod tests {
                 set(&mut s, v);
                 assert_eq!(get(&s).to_bits(), exp.to_bits());
             }
+        }
+    }
+
+    fn tone_mag_sq(buf: &[f32], freq_hz: f32, sr: f32) -> f32 {
+        let (mut re, mut im) = (0.0_f32, 0.0_f32);
+        for (i, &x) in buf.iter().enumerate() {
+            let w = TAU * freq_hz * (i as f32) / sr;
+            re += x * fast_cos(w);
+            im += x * fast_sin(w);
+        }
+        re * re + im * im
+    }
+
+    fn rising_crossings(buf: &[f32]) -> usize {
+        buf.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count()
+    }
+
+    #[test]
+    fn test_sub_octave_frequency_division_and_envelope() {
+        let render = |sub1: f32, sub2: f32, amp: f32| {
+            let mut so = SO::new(44_100.0);
+            so.set_dry_level(0.0);
+            so.set_sub1_level(sub1);
+            so.set_sub2_level(sub2);
+            let mut out = [0.0_f32; 2200];
+            for (i, sample) in out.iter_mut().enumerate() {
+                *sample = so.process_sample(amp * fast_sin(TAU * 441.0 * (i as f32) / 44_100.0));
+            }
+            out
+        };
+        let sub1 = render(1.0, 0.0, 1.0);
+        let sub2 = render(0.0, 1.0, 1.0);
+        let quarter = render(1.0, 0.0, 0.25);
+        let (s1, s2) = (&sub1[1000..], &sub2[1000..]);
+        assert_eq!((rising_crossings(s1), rising_crossings(s2)), (6, 3));
+        assert!(tone_mag_sq(s1, 220.5, 44_100.0) > tone_mag_sq(s1, 441.0, 44_100.0) * 64.0);
+        assert!(tone_mag_sq(s1, 220.5, 44_100.0) > tone_mag_sq(s1, 110.25, 44_100.0) * 64.0);
+        assert!(tone_mag_sq(s2, 110.25, 44_100.0) > tone_mag_sq(s2, 220.5, 44_100.0) * 64.0);
+        assert!(tone_mag_sq(s2, 110.25, 44_100.0) > tone_mag_sq(s2, 441.0, 44_100.0) * 64.0);
+        for (a, b) in sub1[1000..].iter().zip(quarter[1000..].iter()) {
+            assert!(abs_f32(b - 0.25 * a) < 1e-5);
         }
     }
 }
