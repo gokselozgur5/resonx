@@ -190,6 +190,30 @@ impl StereoReverb {
     pub fn set_mix(&mut self, mix: f32) {
         self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
     }
+
+    /// Clears all internal comb and allpass buffers without altering parameters.
+    pub fn reset(&mut self) {
+        self.left.reset();
+        self.right.reset();
+    }
+
+    /// Processes one stereo frame through the damped comb and allpass banks.
+    #[inline]
+    pub fn process_frame(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let in_l = sanitize_sample(left);
+        let in_r = sanitize_sample(right);
+        let wet_l = self.left.process(in_l, self.room_size, self.damping);
+        let wet_r = self.right.process(in_r, self.room_size, self.damping);
+        let dry = 1.0 - self.mix;
+        (in_l * dry + wet_l * self.mix, in_r * dry + wet_r * self.mix)
+    }
+
+    /// Processes stereo audio buffers in place without allocating.
+    pub fn process_block(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            (*l, *r) = self.process_frame(*l, *r);
+        }
+    }
 }
 
 impl Default for StereoReverb {
