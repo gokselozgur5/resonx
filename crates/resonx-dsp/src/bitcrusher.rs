@@ -204,4 +204,44 @@ mod tests {
         c.set_downsample(1);
         assert_eq!(c.process_sample(-0.5), -0.5);
     }
+
+    #[test]
+    fn test_bitcrusher_dry_wet_mix() {
+        let mut dry = BitCrusher::with_params(1.0, 4, 0.0);
+        for x in [0.3, -0.45, 0.2] {
+            assert_eq!(dry.process_sample(x), x);
+        }
+
+        let mut blend = BitCrusher::with_params(1.0, 2, 0.5);
+        assert_eq!(blend.process_sample(0.6), 0.8);
+        assert_eq!(blend.process_sample(0.2), 0.6);
+
+        let mut wet = BitCrusher::with_params(1.0, 2, 1.0);
+        assert_eq!(wet.process_sample(0.6), 1.0);
+        assert_eq!(wet.process_sample(0.2), 1.0);
+    }
+
+    #[test]
+    fn test_bitcrusher_reset_and_block_parity() {
+        let mut sample_c = BitCrusher::with_params(4.0, 3, 0.75);
+        let fresh = sample_c;
+        let mut block_c = sample_c;
+
+        let mut block = [0.0, 0.35, -0.8, 0.15, f32::NAN, f32::INFINITY, 0.6];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = sample_c.process_sample(*s);
+        }
+        block_c.process_block(&mut block);
+
+        assert_eq!(block, expected);
+        assert_eq!(block_c, sample_c);
+
+        block_c.reset();
+        assert_eq!(block_c, fresh);
+        assert_eq!(
+            (block_c.bits(), block_c.downsample(), block_c.mix()),
+            (4.0, 3, 0.75)
+        );
+    }
 }
