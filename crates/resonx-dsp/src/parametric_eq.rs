@@ -305,4 +305,43 @@ mod tests {
         let cut_narrow = tone_energy(&mut eq, 1_500.0);
         assert!(cut_wide < cut_narrow * 0.5 && cut_narrow > 0.35);
     }
+
+    #[test]
+    fn test_parametric_band_reset_block_parity_and_zero_input_silence() {
+        let mut eq = PB::new(48_000.0);
+        eq.set_freq_hz(2_000.0);
+        eq.set_q(2.0);
+        eq.set_gain_db(12.0);
+        let fresh = eq;
+        for z in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(eq.process_sample(z).to_bits(), 0);
+        }
+        assert_eq!(eq, fresh);
+
+        let mut block_eq = eq;
+        let mut block = [0.5, -0.3, 0.8, f32::NAN, f32::INFINITY, -f32::MAX, 0.25];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = eq.process_sample(*s);
+            assert!(s.is_finite());
+        }
+        block_eq.process_block(&mut block);
+        assert!(block
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert_eq!(block_eq, eq);
+
+        eq.reset();
+        assert_eq!(eq, fresh);
+        let mut clean = fresh;
+        for sample in [0.4, -0.2, 0.1] {
+            assert_eq!(
+                eq.process_sample(sample).to_bits(),
+                clean.process_sample(sample).to_bits()
+            );
+        }
+        eq.set_gain_db(0.0);
+        assert_eq!(eq.process_sample(0.42).to_bits(), 0.42_f32.to_bits());
+    }
 }
