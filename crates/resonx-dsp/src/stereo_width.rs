@@ -173,4 +173,46 @@ mod tests {
         let (nl, nr) = narrow.process_frame(0.8, 0.0);
         assert!(abs_f32(nl - 0.6) < 1e-6 && abs_f32(nr - 0.2) < 1e-6);
     }
+
+    #[test]
+    fn test_stereo_width_balance_silence_and_block_parity() {
+        assert_eq!(
+            StereoWidth::with_params(1.0, -1.0).process_frame(0.75, 0.25),
+            (0.75, 0.0)
+        );
+        assert_eq!(
+            StereoWidth::with_params(1.0, 1.0).process_frame(0.75, 0.25),
+            (0.0, 0.25)
+        );
+        let (hl, hr) = StereoWidth::with_params(1.0, -0.5).process_frame(0.8, 0.4);
+        assert!(abs_f32(hl - 0.8) < 1e-6 && abs_f32(hr - 0.2) < 1e-6);
+        let (rl, rr) = StereoWidth::with_params(1.0, 0.5).process_frame(0.8, 0.4);
+        assert!(abs_f32(rl - 0.4) < 1e-6 && abs_f32(rr - 0.4) < 1e-6);
+        assert_eq!(
+            StereoWidth::with_params(0.0, -1.0).process_frame(0.8, 0.2),
+            (0.5, 0.0)
+        );
+
+        let sw = StereoWidth::with_params(2.0, -0.5);
+        let (sl, sr) = sw.process_frame(-0.0, -0.0);
+        assert_eq!((sl.to_bits(), sr.to_bits()), (0_u32, 0_u32));
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX] {
+            let (fl, fr) = sw.process_frame(bad, -bad);
+            assert!(fl.is_finite() && fr.is_finite());
+        }
+
+        let mut left = [0.0, 0.45, -0.8, f32::NAN, f32::INFINITY, 0.25];
+        let mut right = [-0.0, -0.35, 0.6, f32::NEG_INFINITY, f32::MAX, -0.75];
+        let (mut exp_l, mut exp_r) = (left, right);
+        for (l, r) in exp_l.iter_mut().zip(exp_r.iter_mut()) {
+            (*l, *r) = sw.process_frame(*l, *r);
+        }
+        sw.process_block(&mut left, &mut right);
+        assert_eq!((left, right), (exp_l, exp_r));
+
+        let mut short_r = [0.5];
+        let mut tail_l = [0.5, 0.9];
+        sw.process_block(&mut tail_l, &mut short_r);
+        assert_eq!(tail_l[1], 0.9);
+    }
 }
