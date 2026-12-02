@@ -212,4 +212,46 @@ mod tests {
         check(&mut c, C::set_release_ms, C::release_ms, 5.0, 2000.0, 100.0);
         check(&mut c, C::set_makeup_db, C::makeup_db, -12.0, 24.0, 0.0);
     }
+
+    #[test]
+    fn test_compressor_zero_input_and_unity_below_threshold() {
+        let mut comp = C::new(44_100.0);
+        comp.set_threshold_db(-12.0);
+        comp.set_ratio(6.0);
+        comp.set_makeup_db(6.0);
+        for s in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(comp.process_sample(s), 0.0);
+            assert_eq!(comp.gain_reduction_db(), 0.0);
+        }
+        comp.set_makeup_db(0.0);
+        for s in [0.1, -0.1, 0.2, -0.2] {
+            assert_eq!(comp.process_sample(s), s);
+            assert_eq!(comp.gain_reduction_db(), 0.0);
+        }
+    }
+
+    #[test]
+    fn test_compressor_gain_reduction_and_makeup_above_threshold() {
+        let mut comp = C::new(44_100.0);
+        comp.set_threshold_db(-20.0);
+        comp.set_ratio(4.0);
+        comp.set_attack_ms(0.1);
+        let mut out = 0.0;
+        for _ in 0..256 {
+            out = comp.process_sample(0.5);
+        }
+        assert!((comp.gain_reduction_db() - 10.485).abs() < 0.1);
+        assert!((out - 0.1495).abs() < 0.01);
+
+        let mut boosted = C::new(44_100.0);
+        boosted.set_threshold_db(-20.0);
+        boosted.set_ratio(4.0);
+        boosted.set_attack_ms(0.1);
+        boosted.set_makeup_db(6.0);
+        let mut boosted_out = 0.0;
+        for _ in 0..256 {
+            boosted_out = boosted.process_sample(0.5);
+        }
+        assert!((boosted_out - out * 1.995).abs() < 0.02);
+    }
 }
