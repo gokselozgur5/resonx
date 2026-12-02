@@ -33,6 +33,21 @@ impl RingModulator {
             phase_inc: DEFAULT_CARRIER_HZ / sr,
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the carrier oscillator frequency in Hertz (`0.1..=20000.0`).
+    pub fn carrier_hz(&self) -> f32 {
+        self.carrier_hz
+    }
+
+    /// Returns the dry/wet mix ratio in `0.0..=1.0`.
+    pub fn mix(&self) -> f32 {
+        self.mix
+    }
 }
 
 impl Default for RingModulator {
