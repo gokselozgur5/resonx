@@ -104,3 +104,45 @@ impl Default for StereoWidth {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::StereoWidth;
+
+    #[test]
+    fn test_stereo_width_parameter_clamping_and_non_finite() {
+        let mut sw = StereoWidth::new();
+        assert_eq!(sw, StereoWidth::default());
+        assert_eq!((sw.width(), sw.balance()), (1.0, 0.0));
+
+        for (w, exp_w) in [
+            (-0.5_f32, 0.0_f32),
+            (f32::NEG_INFINITY, 0.0),
+            (-0.0, 0.0),
+            (3.0, 2.0),
+            (f32::INFINITY, 2.0),
+            (f32::NAN, 1.0),
+            (1.4, 1.4),
+        ] {
+            let p = StereoWidth::with_params(w, 0.0);
+            assert_eq!(p.width().to_bits(), exp_w.to_bits());
+            sw.set_width(w);
+            assert_eq!(sw.width().to_bits(), exp_w.to_bits());
+        }
+
+        for (b, exp_b) in [
+            (-2.0_f32, -1.0_f32),
+            (f32::NEG_INFINITY, -1.0),
+            (-0.0, 0.0),
+            (2.0, 1.0),
+            (f32::INFINITY, 1.0),
+            (f32::NAN, 0.0),
+            (-0.35, -0.35),
+        ] {
+            let p = StereoWidth::with_params(1.0, b);
+            assert_eq!(p.balance().to_bits(), exp_b.to_bits());
+            sw.set_balance(b);
+            assert_eq!(sw.balance().to_bits(), exp_b.to_bits());
+        }
+    }
+}
