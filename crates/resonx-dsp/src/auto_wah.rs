@@ -78,3 +78,36 @@ pub struct AutoWah {
     ic1eq: f32,
     ic2eq: f32,
 }
+
+impl AutoWah {
+    /// Creates an AutoWah filter with default sweep, resonance, and mix at `sample_rate_hz`.
+    pub fn new(sample_rate_hz: f32) -> Self {
+        let sr = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        let mut env = EnvelopeFollower::new(sr);
+        env.set_attack_ms(ENV_ATTACK_MS);
+        env.set_release_ms(ENV_RELEASE_MS);
+        Self {
+            sample_rate_hz: sr,
+            min_freq_hz: DEFAULT_MIN_FREQ_HZ,
+            max_freq_hz: DEFAULT_MAX_FREQ_HZ,
+            q: DEFAULT_Q,
+            sensitivity: DEFAULT_SENSITIVITY,
+            mix: DEFAULT_MIX,
+            cutoff_hz: DEFAULT_MIN_FREQ_HZ,
+            env,
+            ic1eq: 0.0,
+            ic2eq: 0.0,
+        }
+    }
+}
+
+impl Default for AutoWah {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
+}
