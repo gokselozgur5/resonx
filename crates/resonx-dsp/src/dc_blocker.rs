@@ -1,6 +1,6 @@
 //! Zero-allocation no_std first-order DC offset blocker.
 
-use crate::math::clamp_f32;
+use crate::math::{abs_f32, clamp_f32};
 
 const MIN_POLE: f32 = 0.90;
 const MAX_POLE: f32 = 0.9995;
@@ -43,6 +43,38 @@ impl DcBlocker {
     /// Sets the feedback pole clamped to `0.90..=0.9995`, defaulting on `NaN`.
     pub fn set_pole(&mut self, pole: f32) {
         self.pole = sanitize_pole(pole);
+    }
+
+    /// Resets the filter delay state without altering the configured pole.
+    pub fn reset(&mut self) {
+        self.prev_input = 0.0;
+        self.prev_output = 0.0;
+    }
+
+    /// Processes a single mono audio sample without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = if input.is_finite() && input != 0.0 {
+            input
+        } else {
+            0.0
+        };
+        let raw = x - self.prev_input + self.pole * self.prev_output;
+        let y = if raw.is_finite() && abs_f32(raw) >= 1e-30 {
+            raw
+        } else {
+            0.0
+        };
+        self.prev_input = x;
+        self.prev_output = y;
+        y
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
