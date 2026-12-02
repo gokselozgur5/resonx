@@ -1,6 +1,6 @@
 //! Zero-allocation no_std stereo flanger with feedback and quadrature LFO.
 
-use crate::math::clamp_f32;
+use crate::math::{clamp_f32, fast_cos, fast_sin, FloatExt, TAU};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -155,6 +155,40 @@ impl<const N: usize> StereoFlanger<N> {
     /// Sets dry/wet mix clamped to `0.0..=1.0`, defaulting on `NaN`.
     pub fn set_mix(&mut self, mix: f32) {
         self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
+    }
+
+    /// Processes one stereo frame with feedback resonance and quadrature LFO modulation.
+    #[inline]
+    pub fn process_frame(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let in_l = sanitize_sample(left);
+        let in_r = sanitize_sample(right);
+        let dry = 1.0 - self.mix;
+        if N == 0 {
+            return (in_l * dry, in_r * dry);
+        }
+        let angle = self.lfo_phase * TAU;
+        let delay_l = self.base_delay_samples + self.depth_samples * fast_sin(angle);
+        let delay_r = self.base_delay_samples + self.depth_samples * fast_cos(angle);
+        let wet_l = step_line(
+            &mut self.left_buf,
+            self.write_idx,
+            in_l,
+            delay_l,
+            self.feedback,
+        );
+        let wet_r = step_line(
+            &mut self.right_buf,
+            self.write_idx,
+            in_r,
+            delay_r,
+            self.feedback,
+        );
+        self.write_idx = (self.write_idx + 1) % N;
+        self.lfo_phase += self.rate_hz / self.sample_rate_hz;
+        if self.lfo_phase >= 1.0 {
+            self.lfo_phase -= self.lfo_phase.floor_approx();
+        }
+        (in_l * dry + wet_l * self.mix, in_r * dry + wet_r * self.mix)
     }
 }
 
