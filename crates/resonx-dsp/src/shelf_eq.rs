@@ -9,7 +9,11 @@ const DEFAULT_FREQ_HZ: f32 = 1_000.0;
 const MIN_FREQ_HZ: f32 = 20.0;
 const MAX_FREQ_HZ: f32 = 20_000.0;
 const DEFAULT_SLOPE: f32 = 1.0;
+const MIN_SLOPE: f32 = 0.1;
+const MAX_SLOPE: f32 = 1.0;
 const DEFAULT_GAIN_DB: f32 = 0.0;
+const MIN_GAIN_DB: f32 = -24.0;
+const MAX_GAIN_DB: f32 = 24.0;
 
 #[inline]
 fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
@@ -176,6 +180,24 @@ impl ShelfFilter {
     pub fn set_freq_hz(&mut self, freq_hz: f32) {
         self.freq_hz = sanitize_param(freq_hz, MIN_FREQ_HZ, MAX_FREQ_HZ, DEFAULT_FREQ_HZ);
         self.update_coeffs();
+    }
+
+    /// Sets shelf transition slope clamped to `0.1..=1.0`, defaulting on `NaN`.
+    pub fn set_slope(&mut self, slope: f32) {
+        self.slope = sanitize_param(slope, MIN_SLOPE, MAX_SLOPE, DEFAULT_SLOPE);
+        self.update_coeffs();
+    }
+
+    /// Sets shelf boost or cut gain clamped to `-24.0..=24.0` dB, defaulting on `NaN`.
+    pub fn set_gain_db(&mut self, gain_db: f32) {
+        self.gain_db = sanitize_param(gain_db, MIN_GAIN_DB, MAX_GAIN_DB, DEFAULT_GAIN_DB);
+        self.update_coeffs();
+    }
+
+    /// Resets the internal biquad delay state without altering parameters.
+    pub fn reset(&mut self) {
+        self.z1 = 0.0;
+        self.z2 = 0.0;
     }
 }
 
