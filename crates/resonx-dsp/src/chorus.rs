@@ -167,6 +167,13 @@ impl<const N: usize> StereoChorus<N> {
         }
         (in_l * dry + wet_l * self.mix, in_r * dry + wet_r * self.mix)
     }
+
+    /// Processes stereo audio buffers in place without allocating.
+    pub fn process_block(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            (*l, *r) = self.process_frame(*l, *r);
+        }
+    }
 }
 
 impl<const N: usize> Default for StereoChorus<N> {
