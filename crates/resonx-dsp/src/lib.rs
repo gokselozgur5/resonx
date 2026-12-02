@@ -4,6 +4,9 @@
 pub mod envelope;
 pub mod filter;
 pub mod fx;
+pub mod limiter;
 pub mod math;
 pub mod osc;
 pub mod synth;
+
+pub use limiter::SoftLimiter;
