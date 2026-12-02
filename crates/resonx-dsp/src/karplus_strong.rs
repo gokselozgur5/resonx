@@ -372,4 +372,30 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn test_karplus_strong_decay_tail_and_damping_attenuation() {
+        let render = |decay: f32, damping: f32| {
+            let mut ks = KS::<1024>::new(44_100.0);
+            ks.set_decay(decay);
+            ks.set_damping(damping);
+            ks.trigger(441.0, 1.0);
+            let mut out = [0.0; 4400];
+            ks.process_block(&mut out);
+            assert!(out
+                .iter()
+                .all(|s| s.is_finite() && (-1.0..=1.0).contains(s)));
+            out
+        };
+        let long_tail = render(0.999, 0.0);
+        let short_tail = render(0.90, 0.0);
+        assert!(mean_sq(&long_tail[..200]) > mean_sq(&long_tail[2000..2200]));
+        assert!(mean_sq(&long_tail[2000..2200]) > mean_sq(&long_tail[4000..4200]));
+        assert!(mean_sq(&short_tail[..200]) > mean_sq(&short_tail[2000..2200]));
+        assert!(mean_sq(&long_tail[4000..]) > mean_sq(&short_tail[4000..]) * 100.0);
+
+        let bright = render(0.992, 0.0);
+        let damped = render(0.992, 1.0);
+        assert!(mean_sq(&damped[1800..2400]) < mean_sq(&bright[1800..2400]) * 0.5);
+    }
 }
