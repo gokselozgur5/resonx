@@ -146,3 +146,56 @@ impl<const N: usize> Default for CombFilter<N> {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::CombFilter;
+
+    fn check_param(
+        comb: &mut CombFilter<8>,
+        set: fn(&mut CombFilter<8>, f32),
+        get: fn(&CombFilter<8>) -> f32,
+        [lo, hi, def, mid]: [f32; 4],
+    ) {
+        for (v, exp) in [
+            (lo - 5.0, lo),
+            (f32::NEG_INFINITY, lo),
+            (hi + 5.0, hi),
+            (f32::INFINITY, hi),
+            (f32::NAN, def),
+            (-0.0, if lo <= 0.0 { 0.0 } else { lo }),
+            (mid, mid),
+        ] {
+            set(comb, v);
+            assert_eq!(get(comb).to_bits(), exp.to_bits());
+        }
+    }
+
+    #[test]
+    fn test_comb_filter_parameter_clamping_and_non_finite() {
+        let mut comb = CombFilter::<8>::default();
+        assert_eq!(comb, CombFilter::<8>::new());
+        assert_eq!(
+            (comb.delay_samples(), comb.feedback(), comb.damping()),
+            (4.0, 0.7, 0.2)
+        );
+        check_param(
+            &mut comb,
+            CombFilter::set_delay_samples,
+            CombFilter::delay_samples,
+            [1.0, 7.0, 4.0, 2.5],
+        );
+        check_param(
+            &mut comb,
+            CombFilter::set_feedback,
+            CombFilter::feedback,
+            [-0.995, 0.995, 0.7, -0.5],
+        );
+        check_param(
+            &mut comb,
+            CombFilter::set_damping,
+            CombFilter::damping,
+            [0.0, 1.0, 0.2, 0.65],
+        );
+    }
+}
