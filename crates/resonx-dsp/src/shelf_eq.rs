@@ -325,4 +325,28 @@ mod tests {
         eq.set_gain_db(12.0);
         assert!(tone_energy(&mut eq, 300.0) > 6.5 && tone_energy(&mut eq, 12_000.0) < 0.6);
     }
+
+    #[test]
+    fn test_shelf_filter_high_shelf_boost_cut_and_slope() {
+        let mut eq = SF::new(48_000.0);
+        eq.set_mode(ShelfMode::High);
+        eq.set_freq_hz(4_000.0);
+        eq.set_gain_db(6.0);
+        assert!(abs_f32(tone_energy(&mut eq, 16_000.0) - 1.99) < 0.08);
+        assert!(abs_f32(tone_energy(&mut eq, 50.0) - 0.5) < 0.02);
+
+        eq.set_gain_db(-6.0);
+        assert!(abs_f32(tone_energy(&mut eq, 16_000.0) - 0.126) < 0.02);
+        assert!(abs_f32(tone_energy(&mut eq, 50.0) - 0.5) < 0.02);
+
+        eq.set_mode(ShelfMode::Low);
+        eq.set_freq_hz(1_000.0);
+        eq.set_gain_db(12.0);
+        eq.set_slope(1.0);
+        let (steep_pass, steep_stop) = (tone_energy(&mut eq, 500.0), tone_energy(&mut eq, 3_000.0));
+        eq.set_slope(0.2);
+        let (gentle_pass, gentle_stop) =
+            (tone_energy(&mut eq, 500.0), tone_energy(&mut eq, 3_000.0));
+        assert!(steep_pass > gentle_pass && steep_stop < gentle_stop);
+    }
 }
