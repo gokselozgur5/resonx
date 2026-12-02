@@ -46,6 +46,52 @@ pub struct ShelfFilter {
     z2: f32,
 }
 
+#[inline]
+fn sqrt_f32(x: f32) -> f32 {
+    if !x.is_finite() || x <= 0.0 {
+        return 0.0;
+    }
+    let mut y = f32::from_bits(0x1FBD_1DF5 + (x.to_bits() >> 1));
+    for _ in 0..4 {
+        y = 0.5 * (y + x / y);
+    }
+    y
+}
+
+#[inline]
+fn compute_coeffs(
+    mode: ShelfMode,
+    sample_rate_hz: f32,
+    freq_hz: f32,
+    slope: f32,
+    gain_db: f32,
+) -> (f32, f32, f32, f32, f32) {
+    if gain_db == 0.0 {
+        return (1.0, 0.0, 0.0, 0.0, 0.0);
+    }
+    let eff_freq = clamp_f32(freq_hz, 0.1, sample_rate_hz * 0.49);
+    let omega = TAU * eff_freq / sample_rate_hz;
+    let (cos_w, sin_w) = (fast_cos(omega), fast_sin(omega).max(0.0));
+    let amp = db_to_linear(gain_db * 0.5);
+    let alpha = sin_w * 0.5 * sqrt_f32((amp + 1.0 / amp) * (1.0 / slope - 1.0) + 2.0);
+    let beta = 2.0 * sqrt_f32(amp) * alpha;
+    let (ap1, am1) = (amp + 1.0, amp - 1.0);
+    let s = match mode {
+        ShelfMode::Low => 1.0,
+        ShelfMode::High => -1.0,
+    };
+    let c = s * cos_w;
+    let (b_base, a_base) = (ap1 - am1 * c, ap1 + am1 * c);
+    let inv_a0 = 1.0 / (a_base + beta);
+    (
+        amp * (b_base + beta) * inv_a0,
+        s * 2.0 * amp * (am1 - ap1 * c) * inv_a0,
+        amp * (b_base - beta) * inv_a0,
+        -s * 2.0 * (am1 + ap1 * c) * inv_a0,
+        (a_base - beta) * inv_a0,
+    )
+}
+
 impl ShelfFilter {
     /// Creates a flat low-shelf filter (`1000.0` Hz, slope `1.0`, `0.0` dB) at `sample_rate_hz`.
     pub fn new(sample_rate_hz: f32) -> Self {
