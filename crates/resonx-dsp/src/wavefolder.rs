@@ -42,4 +42,25 @@ impl Wavefolder {
             mix: sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX),
         }
     }
+
+    /// Returns the input drive multiplier in `1.0..=10.0`.
+    pub fn drive(&self) -> f32 {
+        self.drive
+    }
+
+    /// Returns the asymmetric fold bias in `-0.5..=0.5`.
+    pub fn symmetry(&self) -> f32 {
+        self.symmetry
+    }
+
+    /// Returns the dry/wet mix ratio in `0.0..=1.0`.
+    pub fn mix(&self) -> f32 {
+        self.mix
+    }
+}
+
+impl Default for Wavefolder {
+    fn default() -> Self {
+        Self::new()
+    }
 }
