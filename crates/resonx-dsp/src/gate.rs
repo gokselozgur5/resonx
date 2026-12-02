@@ -315,4 +315,30 @@ mod tests {
         }
         assert!(fast_rel.gain() < slow_rel.gain() && slow_rel.gain() < 1.0);
     }
+
+    #[test]
+    fn test_noise_gate_reset_and_block_parity() {
+        let mut sample_gate = G::new(48_000.0);
+        sample_gate.set_threshold_db(-24.0);
+        sample_gate.set_attack_ms(0.5);
+        sample_gate.set_hold_ms(10.0);
+        sample_gate.set_release_ms(40.0);
+        let fresh = sample_gate;
+        let mut block_gate = sample_gate;
+
+        let mut block = [0.0, 0.5, -0.5, 0.01, f32::NAN, f32::INFINITY];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = sample_gate.process_sample(*s);
+        }
+        block_gate.process_block(&mut block);
+        assert_eq!(block, expected);
+        assert_eq!(block_gate.gain(), sample_gate.gain());
+        assert_eq!(block_gate.is_open(), sample_gate.is_open());
+
+        block_gate.reset();
+        assert_eq!(block_gate, fresh);
+        assert!(!block_gate.is_open());
+        assert_eq!(block_gate.gain(), 0.0);
+    }
 }
