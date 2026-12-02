@@ -77,6 +77,36 @@ impl SubOctave {
             smooth_coeff: smooth_coeff(SMOOTH_CUTOFF_HZ, sr),
         }
     }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the `-1` octave sub-oscillator mix level in `0.0..=1.0`.
+    pub fn sub1_level(&self) -> f32 {
+        self.sub1_level
+    }
+
+    /// Returns the `-2` octave sub-oscillator mix level in `0.0..=1.0`.
+    pub fn sub2_level(&self) -> f32 {
+        self.sub2_level
+    }
+
+    /// Returns the dry input mix level in `0.0..=1.0`.
+    pub fn dry_level(&self) -> f32 {
+        self.dry_level
+    }
+
+    /// Resets divider flip-flops, envelope, and smoothing filter state.
+    pub fn reset(&mut self) {
+        self.prev_input = 0.0;
+        self.sub1_high = false;
+        self.sub2_high = false;
+        self.env = 0.0;
+        self.sub1_lp = 0.0;
+        self.sub2_lp = 0.0;
+    }
 }
 
 impl Default for SubOctave {
