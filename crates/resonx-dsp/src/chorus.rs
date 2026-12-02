@@ -228,4 +228,35 @@ mod tests {
         let mut one_cap = StereoChorus::<1>::default();
         assert_eq!(one_cap.process_frame(0.8, -0.4), (0.8, -0.4));
     }
+
+    #[test]
+    fn test_stereo_chorus_fractional_delay_and_stereo_divergence() {
+        let mut interp = StereoChorus::<8>::new(1_000.0);
+        interp.set_depth_samples(0.0);
+        interp.set_base_delay_samples(1.25);
+        interp.set_mix(1.0);
+        assert_eq!(interp.process_frame(1.0, 1.0), (0.0, 0.0));
+        let (l1, r1) = interp.process_frame(0.0, 0.0);
+        let (l2, r2) = interp.process_frame(0.0, 0.0);
+        assert!((l1 - 0.75).abs() < 1e-6 && (r1 - 0.75).abs() < 1e-6);
+        assert!((l2 - 0.25).abs() < 1e-6 && (r2 - 0.25).abs() < 1e-6);
+
+        let mut wide = StereoChorus::<64>::new(1_000.0);
+        wide.set_rate_hz(5.0);
+        wide.set_base_delay_samples(16.0);
+        wide.set_depth_samples(8.0);
+        wide.set_mix(1.0);
+
+        let mut max_diff = 0.0_f32;
+        for i in 0..128 {
+            let mono = fast_sin(i as f32 * 0.25);
+            let (l, r) = wide.process_frame(mono, mono);
+            assert!(l.is_finite() && r.is_finite());
+            max_diff = max_diff.max((l - r).abs());
+        }
+        assert!(
+            max_diff > 0.05,
+            "expected stereo divergence, got {max_diff}"
+        );
+    }
 }
