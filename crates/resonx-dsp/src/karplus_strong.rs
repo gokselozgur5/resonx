@@ -224,6 +224,7 @@ impl<const N: usize> Default for KarplusStrong<N> {
 #[cfg(test)]
 mod tests {
     use super::KarplusStrong as KS;
+    use crate::math::abs_f32;
 
     fn check(ks: &mut KS<64>, set: fn(&mut KS<64>, f32), get: fn(&KS<64>) -> f32, r: [f32; 4]) {
         let [lo, hi, def, mid] = r;
@@ -265,5 +266,36 @@ mod tests {
             [0.90, 0.999, 0.992, 0.96],
         );
         check(&mut ks, KS::set_damping, KS::damping, [0.0, 1.0, 0.3, 0.65]);
+    }
+
+    #[test]
+    fn test_karplus_strong_silence_boundaries_and_trigger_clamping() {
+        let mut ks = KS::<256>::default();
+        for _ in 0..32 {
+            assert_eq!(ks.process_sample().to_bits(), 0);
+        }
+        let mut silent = [1.0; 16];
+        ks.process_block(&mut silent);
+        assert!(silent.iter().all(|s| s.to_bits() == 0));
+
+        for (freq, exp) in [
+            (5.0, 20.0),
+            (f32::NEG_INFINITY, 20.0),
+            (12_000.0, 5_000.0),
+            (f32::INFINITY, 5_000.0),
+            (f32::NAN, 440.0),
+        ] {
+            let mut tuned = KS::<4096>::new(44_100.0);
+            tuned.trigger(freq, 0.5);
+            assert_eq!(tuned.freq_hz(), exp);
+            assert!(abs_f32(tuned.delay_samples() - 44_100.0 / exp) < 1e-4);
+        }
+
+        let mut zero = KS::<0>::default();
+        zero.trigger(440.0, 1.0);
+        assert_eq!(zero.process_sample().to_bits(), 0);
+        let mut one = KS::<1>::default();
+        one.trigger(440.0, 1.0);
+        assert!(one.process_sample().is_finite() && one.process_sample().is_finite());
     }
 }
