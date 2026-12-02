@@ -1,0 +1,46 @@
+//! Zero-allocation no_std asymmetric slew rate limiter.
+
+use crate::math::clamp_f32;
+
+const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
+const DEFAULT_TIME_MS: f32 = 10.0;
+
+#[inline]
+fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    clamp_f32(if value.is_nan() { fallback } else { value }, min, max)
+}
+
+#[inline]
+fn step_for(time_ms: f32, sample_rate_hz: f32) -> f32 {
+    if time_ms <= 0.0 {
+        return f32::INFINITY;
+    }
+    1000.0 / (time_ms * sample_rate_hz)
+}
+
+/// Zero-allocation asymmetric slew rate limiter for portamento and smoothing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SlewLimiter {
+    sample_rate_hz: f32,
+    rise_time_ms: f32,
+    fall_time_ms: f32,
+    value: f32,
+    rise_step: f32,
+    fall_step: f32,
+}
+
+impl SlewLimiter {
+    /// Creates a slew limiter with `10.0` ms rise and fall times at `sample_rate_hz`.
+    pub fn new(sample_rate_hz: f32) -> Self {
+        let sr = sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ);
+        let step = step_for(DEFAULT_TIME_MS, sr);
+        Self {
+            sample_rate_hz: sr,
+            rise_time_ms: DEFAULT_TIME_MS,
+            fall_time_ms: DEFAULT_TIME_MS,
+            value: 0.0,
+            rise_step: step,
+            fall_step: step,
+        }
+    }
+}
