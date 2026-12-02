@@ -146,3 +146,39 @@ impl Default for GainStage {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::GainStage;
+
+    #[test]
+    fn test_gain_stage_defaults_clamping_and_setters() {
+        let mut stage = GainStage::new();
+        assert_eq!(stage, GainStage::default());
+        assert_eq!(stage.gain_db(), 0.0);
+        assert_eq!(stage.gain_linear(), 1.0);
+        assert!(!stage.is_phase_inverted());
+        assert!(!stage.is_muted());
+
+        for (raw, expected) in [
+            (-120.0_f32, -60.0_f32),
+            (f32::NEG_INFINITY, -60.0),
+            (-0.0, 0.0),
+            (48.0, 24.0),
+            (f32::INFINITY, 24.0),
+            (f32::NAN, 0.0),
+            (-6.0, -6.0),
+            (12.5, 12.5),
+        ] {
+            let built = GainStage::with_gain_db(raw);
+            assert_eq!(built.gain_db().to_bits(), expected.to_bits());
+            stage.set_gain_db(raw);
+            assert_eq!(stage.gain_db().to_bits(), expected.to_bits());
+        }
+
+        stage.set_invert_phase(true);
+        assert!(stage.is_phase_inverted());
+        stage.set_mute(true);
+        assert!(stage.is_muted());
+    }
+}
