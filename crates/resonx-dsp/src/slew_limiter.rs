@@ -1,6 +1,6 @@
 //! Zero-allocation no_std asymmetric slew rate limiter.
 
-use crate::math::clamp_f32;
+use crate::math::{abs_f32, clamp_f32};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const DEFAULT_TIME_MS: f32 = 10.0;
@@ -86,6 +86,43 @@ impl SlewLimiter {
     pub fn set_fall_time_ms(&mut self, fall_time_ms: f32) {
         self.fall_time_ms = sanitize_param(fall_time_ms, 0.0, 5000.0, DEFAULT_TIME_MS);
         self.fall_step = step_for(self.fall_time_ms, self.sample_rate_hz);
+    }
+
+    /// Resets the slew-limited output value to zero without altering parameters.
+    pub fn reset(&mut self) {
+        self.value = 0.0;
+    }
+
+    /// Processes a single input sample and returns the slew-limited value.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let target = if input.is_finite() && input != 0.0 {
+            input
+        } else {
+            0.0
+        };
+        let rising = target > self.value;
+        let step = if rising {
+            self.rise_step
+        } else {
+            self.fall_step
+        };
+        let dist = abs_f32(target - self.value);
+        self.value = if step.is_infinite() || dist <= step {
+            target
+        } else if rising {
+            self.value + step
+        } else {
+            self.value - step
+        };
+        self.value
+    }
+
+    /// Processes a mono signal buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
