@@ -1,6 +1,6 @@
 //! Zero-allocation no_std Karplus-Strong plucked-string synthesizer voice.
 
-use crate::math::clamp_f32;
+use crate::math::{abs_f32, clamp_f32};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -24,6 +24,36 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     } else {
         clamped
     }
+}
+
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && abs_f32(sample) >= 1e-30 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn read_interpolated<const N: usize>(buf: &[f32; N], write_idx: usize, delay: f32) -> f32 {
+    let off0 = (delay as usize).min(N - 1);
+    let frac = clamp_f32(delay - (off0 as f32), 0.0, 1.0);
+    let s0 = buf[(write_idx + N - off0) % N];
+    let s1 = buf[(write_idx + N - (off0 + 1).min(N - 1)) % N];
+    s0 + (s1 - s0) * frac
+}
+
+#[inline]
+fn xorshift64star_bipolar(state: &mut u64) -> f32 {
+    let mut x = *state;
+    x ^= x >> 12;
+    x ^= x << 25;
+    x ^= x >> 27;
+    *state = x;
+    let mixed = x.wrapping_mul(0x2545_F491_4F6C_DD1D);
+    let unit = ((mixed >> 40) as f32) * (1.0 / 8_388_608.0);
+    clamp_f32(unit - 1.0, -1.0, 1.0)
 }
 
 #[inline]
