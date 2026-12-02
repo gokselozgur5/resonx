@@ -109,6 +109,37 @@ impl TransientShaper {
     pub fn set_sustain(&mut self, sustain: f32) {
         self.sustain = sanitize_param(sustain, -1.0, 1.0, 0.0);
     }
+
+    /// Processes a single mono audio sample without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = sanitize_sample(input);
+        let fast = self.fast_env.process_sample(x);
+        let slow = self.slow_env.process_sample(x);
+        if x == 0.0 || (self.attack == 0.0 && self.sustain == 0.0) {
+            return x;
+        }
+        let half_sum = 0.5 * fast + 0.5 * slow + 1e-6;
+        let norm_diff = clamp_f32((0.5 * (fast - slow)) / half_sum, -1.0, 1.0);
+        let mod_amount = if norm_diff >= 0.0 {
+            self.attack * norm_diff
+        } else {
+            self.sustain * (-norm_diff)
+        };
+        let out = if mod_amount == 0.0 {
+            x
+        } else {
+            x * db_to_linear(mod_amount * MAX_GAIN_DB)
+        };
+        clamp_f32(out, -f32::MAX, f32::MAX)
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
+    }
 }
 
 impl Default for TransientShaper {
