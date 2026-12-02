@@ -134,6 +134,20 @@ impl Default for RingModulator {
 #[cfg(test)]
 mod tests {
     use super::RingModulator;
+    use crate::math::{abs_f32, fast_cos, fast_sin, TAU};
+
+    fn tone_power(samples: &[f32], freq_hz: f32, sample_rate_hz: f32) -> f32 {
+        let step = TAU * freq_hz / sample_rate_hz;
+        let (mut re, mut im) = (0.0_f32, 0.0_f32);
+        for (n, &s) in samples.iter().enumerate() {
+            let angle = step * (n as f32);
+            re += s * fast_cos(angle);
+            im -= s * fast_sin(angle);
+        }
+        let scale = 2.0 / (samples.len() as f32);
+        let (r, i) = (re * scale, im * scale);
+        r * r + i * i
+    }
 
     #[test]
     fn test_ring_modulator_parameter_clamping_and_non_finite() {
@@ -175,5 +189,33 @@ mod tests {
                 (exp_sr, exp_car, exp_mix)
             );
         }
+    }
+
+    #[test]
+    fn test_ring_modulator_carrier_sideband_modulation() {
+        let mut dc_mod = RingModulator::new(8.0);
+        dc_mod.set_carrier_hz(2.0);
+        let carrier = [
+            dc_mod.process_sample(1.0),
+            dc_mod.process_sample(1.0),
+            dc_mod.process_sample(1.0),
+            dc_mod.process_sample(1.0),
+        ];
+        for (got, exp) in carrier.into_iter().zip([0.0, 1.0, 0.0, -1.0]) {
+            assert!(abs_f32(got - exp) < 1e-4, "expected {exp}, got {got}");
+        }
+
+        let mut ring = RingModulator::new(8_000.0);
+        ring.set_carrier_hz(1_000.0);
+        let mut buf = [0.0_f32; 800];
+        for (n, s) in buf.iter_mut().enumerate() {
+            *s = fast_sin(TAU * 250.0 * (n as f32) / 8_000.0);
+        }
+        ring.process_block(&mut buf);
+
+        assert!(tone_power(&buf, 250.0, 8_000.0) < 1e-4);
+        assert!(tone_power(&buf, 1_000.0, 8_000.0) < 1e-4);
+        assert!(abs_f32(tone_power(&buf, 750.0, 8_000.0) - 0.25) < 1e-3);
+        assert!(abs_f32(tone_power(&buf, 1_250.0, 8_000.0) - 0.25) < 1e-3);
     }
 }
