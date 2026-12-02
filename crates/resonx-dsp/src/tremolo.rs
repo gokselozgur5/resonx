@@ -115,6 +115,11 @@ impl StereoTremolo {
         self.stereo_phase_offset = self.stereo_phase_deg / MAX_STEREO_PHASE_DEG;
     }
 
+    /// Resets LFO phase to zero without altering configured parameters.
+    pub fn reset(&mut self) {
+        self.lfo_phase = 0.0;
+    }
+
     /// Processes a single stereo frame using LFO amplitude modulation without allocating.
     #[inline]
     pub fn process_frame(&mut self, left: f32, right: f32) -> (f32, f32) {
@@ -130,6 +135,13 @@ impl StereoTremolo {
             self.lfo_phase -= self.lfo_phase.floor_approx();
         }
         (normalize_zero(in_l * gain_l), normalize_zero(in_r * gain_r))
+    }
+
+    /// Processes stereo audio buffers in place without allocating.
+    pub fn process_block(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            (*l, *r) = self.process_frame(*l, *r);
+        }
     }
 }
 
