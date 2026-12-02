@@ -128,6 +128,7 @@ impl Default for Wavefolder {
 #[cfg(test)]
 mod tests {
     use super::Wavefolder;
+    use crate::math::{abs_f32, fast_sin, TAU};
 
     #[test]
     fn test_wavefolder_parameter_clamping_and_non_finite() {
@@ -163,5 +164,34 @@ mod tests {
                 (ed.to_bits(), es.to_bits(), em.to_bits())
             );
         }
+    }
+
+    #[test]
+    fn test_wavefolder_harmonic_folding_above_threshold() {
+        let linear = Wavefolder::with_params(1.0, 0.0, 1.0);
+        for x in [-0.8, -0.35, 0.45, 1.0] {
+            assert!(abs_f32(linear.process_sample(x) - x) < 1e-6);
+        }
+
+        let folder = Wavefolder::with_params(2.0, 0.0, 1.0);
+        assert!(abs_f32(folder.process_sample(0.5) - 1.0) < 1e-6);
+        assert!(abs_f32(folder.process_sample(0.75) - 0.5) < 1e-6);
+        assert!(abs_f32(folder.process_sample(1.0)) < 1e-6);
+        assert!(abs_f32(Wavefolder::with_params(5.0, 0.0, 1.0).process_sample(0.6) + 1.0) < 1e-6);
+
+        let hot = Wavefolder::with_params(3.0, 0.0, 1.0);
+        let mut h3_clean = 0.0_f32;
+        let mut h3_hot = 0.0_f32;
+        for i in 0..64 {
+            let phase = (i as f32) * TAU / 64.0;
+            let sample = 0.8 * fast_sin(phase);
+            let y = hot.process_sample(sample);
+            assert!((-1.0..=1.0).contains(&y));
+            let basis3 = fast_sin(3.0 * phase);
+            h3_clean += linear.process_sample(sample) * basis3;
+            h3_hot += y * basis3;
+        }
+        assert!(abs_f32(h3_clean) < 0.05);
+        assert!(abs_f32(h3_hot) > 5.0);
     }
 }
