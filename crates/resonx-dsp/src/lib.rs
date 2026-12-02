@@ -1,6 +1,7 @@
 //! Deterministic zero-allocation polyphonic DSP engine.
 #![cfg_attr(not(feature = "std"), no_std)]
 
+pub mod bitcrusher;
 pub mod chorus;
 pub mod compressor;
 pub mod dc_blocker;
@@ -15,6 +16,7 @@ pub mod osc;
 pub mod reverb;
 pub mod synth;
 
+pub use bitcrusher::BitCrusher;
 pub use chorus::StereoChorus;
 pub use compressor::Compressor;
 pub use dc_blocker::DcBlocker;
