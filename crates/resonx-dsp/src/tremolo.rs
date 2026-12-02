@@ -252,4 +252,37 @@ mod tests {
         }
         assert!(min_g < 0.501 && max_g > 0.999);
     }
+
+    #[test]
+    fn test_stereo_tremolo_stereo_phase_offset() {
+        let mut mono = StereoTremolo::new(8.0);
+        mono.set_rate_hz(2.0);
+        mono.set_depth(1.0);
+        let mut wrap = mono;
+        wrap.set_stereo_phase_deg(360.0);
+        for _ in 0..8 {
+            let (ml, mr) = mono.process_frame(1.0, 1.0);
+            let (wl, wr) = wrap.process_frame(1.0, 1.0);
+            assert_eq!(ml, mr);
+            assert_eq!((wl, wr), (ml, mr));
+        }
+
+        let mut anti = StereoTremolo::new(8.0);
+        anti.set_rate_hz(2.0);
+        anti.set_depth(1.0);
+        anti.set_stereo_phase_deg(180.0);
+        for (el, er) in [(0.5, 0.5), (1.0, 0.0), (0.5, 0.5), (0.0, 1.0)] {
+            let (l, r) = anti.process_frame(1.0, 1.0);
+            assert!(abs_f32(l - el) < 1e-4 && abs_f32(r - er) < 1e-4);
+        }
+
+        let mut quad = StereoTremolo::new(8.0);
+        quad.set_rate_hz(2.0);
+        quad.set_depth(1.0);
+        quad.set_stereo_phase_deg(90.0);
+        for (el, er) in [(0.5, 1.0), (1.0, 0.5), (0.5, 0.0), (0.0, 0.5)] {
+            let (l, r) = quad.process_frame(1.0, 1.0);
+            assert!(abs_f32(l - el) < 1e-4 && abs_f32(r - er) < 1e-4);
+        }
+    }
 }
