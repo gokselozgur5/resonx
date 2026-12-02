@@ -203,4 +203,28 @@ mod tests {
         assert!(abs_f32(min_stage.gain_linear() - 0.001) < 1e-4);
         assert!(abs_f32(max_stage.gain_linear() - 15.848_932) < 2e-2);
     }
+
+    #[test]
+    fn test_gain_stage_phase_invert_mute_and_non_finite() {
+        let mut stage = GainStage::new();
+        stage.set_invert_phase(true);
+        assert_eq!(stage.process_sample(0.6), -0.6);
+        assert_eq!(stage.process_sample(-0.25), 0.25);
+        assert_eq!(stage.process_sample(0.0).to_bits(), 0);
+
+        stage.set_gain_db(6.0);
+        assert_eq!(stage.process_sample(0.25), -0.25 * stage.gain_linear());
+
+        stage.set_mute(true);
+        assert_eq!(stage.process_sample(0.5).to_bits(), 0);
+        assert_eq!(stage.process_sample(-0.9).to_bits(), 0);
+
+        stage.set_mute(false);
+        assert_eq!(stage.process_sample(0.25), -0.25 * stage.gain_linear());
+
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.0] {
+            assert_eq!(stage.process_sample(bad).to_bits(), 0);
+        }
+        assert_eq!(GainStage::with_gain_db(24.0).process_sample(f32::MAX), 0.0);
+    }
 }
