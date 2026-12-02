@@ -98,6 +98,23 @@ impl<const N: usize> StereoChorus<N> {
         self.rate_hz = sanitize_param(rate_hz, MIN_RATE_HZ, MAX_RATE_HZ, DEFAULT_RATE_HZ);
     }
 
+    /// Sets LFO depth in samples clamped to `0.0..=N-1`, defaulting on `NaN`.
+    pub fn set_depth_samples(&mut self, depth_samples: f32) {
+        let max = N.saturating_sub(1) as f32;
+        self.depth_samples = sanitize_param(depth_samples, 0.0, max, max * 0.25);
+    }
+
+    /// Sets center delay in samples clamped to `0.0..=N-1`, defaulting on `NaN`.
+    pub fn set_base_delay_samples(&mut self, base_delay_samples: f32) {
+        let max = N.saturating_sub(1) as f32;
+        self.base_delay_samples = sanitize_param(base_delay_samples, 0.0, max, max * 0.5);
+    }
+
+    /// Sets dry/wet mix clamped to `0.0..=1.0`, defaulting on `NaN`.
+    pub fn set_mix(&mut self, mix: f32) {
+        self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
+    }
+
     /// Clears delay buffers and resets LFO phase without altering parameters.
     pub fn reset(&mut self) {
         self.left_buf.fill(0.0);
