@@ -240,4 +240,39 @@ mod tests {
             assert!(abs_f32(pl * pl + pr * pr - 0.64) < 1e-4);
         }
     }
+
+    #[test]
+    fn test_auto_pan_lfo_sweep_and_constant_power_envelope() {
+        let mut pan = AutoPan::new(8.0);
+        pan.set_rate_hz(2.0);
+        let expected = [
+            (FRAC_1_SQRT_2, FRAC_1_SQRT_2),
+            (0.0, 1.0),
+            (FRAC_1_SQRT_2, FRAC_1_SQRT_2),
+            (1.0, 0.0),
+            (FRAC_1_SQRT_2, FRAC_1_SQRT_2),
+        ];
+        for (exp_l, exp_r) in expected {
+            let (l, r) = pan.process_frame(1.0, 1.0);
+            assert!(abs_f32(l - exp_l) < 1e-4, "expected L={exp_l}, got {l}");
+            assert!(abs_f32(r - exp_r) < 1e-4, "expected R={exp_r}, got {r}");
+        }
+
+        let mut fine = AutoPan::new(64.0);
+        fine.set_rate_hz(2.0);
+        fine.set_depth(0.75);
+        fine.set_center_pan(0.1);
+        let (mut max_l, mut max_r) = (0.0_f32, 0.0_f32);
+        for _ in 0..64 {
+            let (l, r) = fine.process_frame(1.0, 1.0);
+            assert!(abs_f32(l * l + r * r - 1.0) < 1e-4);
+            if l > max_l {
+                max_l = l;
+            }
+            if r > max_r {
+                max_r = r;
+            }
+        }
+        assert!(max_r > max_l);
+    }
 }
