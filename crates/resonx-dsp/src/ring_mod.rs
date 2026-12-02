@@ -247,4 +247,30 @@ mod tests {
         assert_eq!(blend, fresh);
         assert_eq!(blend.process_sample(0.8), fresh.process_sample(0.8));
     }
+
+    #[test]
+    fn test_ring_modulator_zero_input_silence_and_block_parity() {
+        let mut s = RingModulator::new(1_000.0);
+        s.set_carrier_hz(250.0);
+        s.set_mix(0.75);
+        for _ in 0..16 {
+            assert_eq!(s.process_sample(0.0).to_bits(), 0.0_f32.to_bits());
+            assert_eq!(s.process_sample(-0.0).to_bits(), 0.0_f32.to_bits());
+        }
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX] {
+            assert!(s.process_sample(bad).is_finite());
+        }
+
+        s.reset();
+        let mut b = s;
+        let mut block = [0.0, 0.45, -0.8, f32::NAN, f32::INFINITY, f32::MAX, -0.25];
+        let mut expected = block;
+        for sample in &mut expected {
+            *sample = s.process_sample(*sample);
+        }
+        b.process_block(&mut block);
+
+        assert_eq!(block, expected);
+        assert_eq!(b, s);
+    }
 }
