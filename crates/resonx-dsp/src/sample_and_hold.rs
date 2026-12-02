@@ -139,6 +139,53 @@ impl SampleAndHold {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::{SampleAndHold as SH, DEFAULT_SEED};
+
+    fn check(
+        sh: &mut SH,
+        set: fn(&mut SH, f32),
+        get: fn(&SH) -> f32,
+        (lo, hi, def): (f32, f32, f32),
+    ) {
+        for (v, exp) in [
+            (lo - 10.0, lo),
+            (f32::NEG_INFINITY, lo),
+            (hi + 10.0, hi),
+            (f32::INFINITY, hi),
+            (f32::NAN, def),
+        ] {
+            set(sh, v);
+            assert_eq!(get(sh), exp);
+        }
+    }
+
+    #[test]
+    fn test_sample_and_hold_parameter_clamping_and_seed_fallback() {
+        let mut sh = SH::new(f32::NAN, 0);
+        assert_eq!(sh, SH::default());
+        assert_eq!(sh.sample_rate_hz(), 44_100.0);
+        assert_eq!(sh.rate_hz(), 4.0);
+        assert_eq!(sh.seed(), DEFAULT_SEED);
+        assert_eq!(sh.value().to_bits(), 0);
+        assert_eq!(SH::new(0.0, 7).sample_rate_hz(), 1.0);
+        assert_eq!(SH::new(500_000.0, 7).sample_rate_hz(), 384_000.0);
+        assert_eq!(SH::new(48_000.0, 7).seed(), 7);
+        check(
+            &mut sh,
+            SH::set_sample_rate_hz,
+            SH::sample_rate_hz,
+            (1.0, 384_000.0, 44_100.0),
+        );
+        check(&mut sh, SH::set_rate_hz, SH::rate_hz, (0.1, 100.0, 4.0));
+        sh.set_seed(99);
+        assert_eq!(sh.seed(), 99);
+        sh.set_seed(0);
+        assert_eq!(sh.seed(), DEFAULT_SEED);
+    }
+}
+
 impl Default for SampleAndHold {
     fn default() -> Self {
         Self::new(DEFAULT_SAMPLE_RATE_HZ, DEFAULT_SEED)
