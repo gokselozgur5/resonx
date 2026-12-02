@@ -119,3 +119,36 @@ impl Default for BrownNoise {
         Self::new(DEFAULT_SEED)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{BrownNoise as BN, DEFAULT_SEED};
+
+    #[test]
+    fn test_brown_noise_zero_seed_fallback_and_gain_clamping() {
+        let mut bn = BN::new(0);
+        assert_eq!(bn, BN::default());
+        assert_eq!(bn.seed(), DEFAULT_SEED);
+        assert_eq!(bn.gain(), 1.0);
+        assert_eq!(BN::new(42).seed(), 42);
+
+        bn.set_seed(99);
+        assert_eq!(bn.seed(), 99);
+        bn.set_seed(0);
+        assert_eq!(bn.seed(), DEFAULT_SEED);
+
+        for (v, exp) in [
+            (-1.0_f32, 0.0_f32),
+            (f32::NEG_INFINITY, 0.0),
+            (-0.0, 0.0),
+            (3.0, 2.0),
+            (f32::INFINITY, 2.0),
+            (f32::NAN, 1.0),
+            (0.5, 0.5),
+            (2.0, 2.0),
+        ] {
+            bn.set_gain(v);
+            assert_eq!(bn.gain().to_bits(), exp.to_bits());
+        }
+    }
+}
