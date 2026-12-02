@@ -87,6 +87,23 @@ impl Crossfader {
     pub fn position(&self) -> f32 {
         self.position
     }
+
+    /// Sets the crossfade gain curve and updates cached channel gains.
+    pub fn set_curve(&mut self, curve: CrossfadeCurve) {
+        self.curve = curve;
+        self.update_gains();
+    }
+
+    /// Sets crossfade position clamped to `0.0..=1.0`, defaulting to `0.5` on `NaN`.
+    pub fn set_position(&mut self, position: f32) {
+        self.position = sanitize_position(position);
+        self.update_gains();
+    }
+
+    #[inline]
+    fn update_gains(&mut self) {
+        (self.gain_a, self.gain_b) = compute_gains(self.curve, self.position);
+    }
 }
 
 impl Default for Crossfader {
