@@ -282,4 +282,49 @@ mod tests {
         assert!(measure_peak(-0.85, 0.0, 0.25) < 0.65);
         assert!(measure_peak(-0.85, 0.0, 0.125) > 4.0);
     }
+
+    #[test]
+    fn test_comb_filter_reset_block_parity_and_zero_input_silence() {
+        let mut comb = CombFilter::<8>::new();
+        comb.set_delay_samples(3.5);
+        comb.set_feedback(0.8);
+        comb.set_damping(0.35);
+        for _ in 0..16 {
+            assert_eq!(comb.process_sample(0.0).to_bits(), 0);
+            assert_eq!(comb.process_sample(-0.0).to_bits(), 0);
+        }
+        let fresh = comb.clone();
+        let mut block_comb = comb.clone();
+        let mut block = [
+            0.6,
+            -0.4,
+            0.25,
+            f32::NAN,
+            f32::INFINITY,
+            f32::MAX,
+            -f32::MAX,
+            0.1,
+        ];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = comb.process_sample(*s);
+            assert!(s.is_finite());
+        }
+        block_comb.process_block(&mut block);
+        for (a, b) in block.iter().zip(expected.iter()) {
+            assert_eq!(a.to_bits(), b.to_bits());
+        }
+        assert_eq!(block_comb, comb);
+
+        comb.reset();
+        assert_eq!(comb, fresh);
+        for _ in 0..16 {
+            assert_eq!(comb.process_sample(0.0).to_bits(), 0);
+        }
+
+        let mut zero_cap = CombFilter::<0>::new();
+        let mut zero_buf = [0.5, f32::NAN];
+        zero_cap.process_block(&mut zero_buf);
+        assert_eq!(zero_buf, [0.0, 0.0]);
+    }
 }
