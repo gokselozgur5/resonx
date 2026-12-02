@@ -151,7 +151,7 @@ impl Default for TransientShaper {
 #[cfg(test)]
 mod tests {
     use super::TransientShaper as TS;
-    use crate::math::{fast_sin, TAU};
+    use crate::math::{abs_f32, fast_sin, TAU};
 
     type Spec = (fn(&mut TS, f32), fn(&TS) -> f32, [f32; 4]);
 
@@ -217,5 +217,30 @@ mod tests {
             assert_eq!(got.to_bits(), expected.to_bits());
         }
         assert!(energy(&dry[..480]) > 10.0);
+    }
+
+    #[test]
+    fn test_transient_shaper_attack_boost_and_cut() {
+        let dry = render_burst(0.0, 0.0);
+        let boost = render_burst(1.0, 0.0);
+        let cut = render_burst(-1.0, 0.0);
+
+        let dry_onset = energy(&dry[..240]);
+        assert!(energy(&boost[..240]) > dry_onset * 4.0);
+        assert!(energy(&cut[..240]) < dry_onset * 0.25);
+        assert_eq!(boost[1_920..], dry[1_920..]);
+        assert_eq!(cut[1_920..], dry[1_920..]);
+
+        let (mut ts_b, mut ts_c) = (TS::new(48_000.0), TS::new(48_000.0));
+        ts_b.set_attack(1.0);
+        ts_c.set_attack(-1.0);
+        for i in 0..4_800 {
+            let x = 0.5 * fast_sin(TAU * 440.0 * (i as f32) / 48_000.0);
+            let (b, c) = (ts_b.process_sample(x), ts_c.process_sample(x));
+            if i >= 2_400 {
+                assert!(abs_f32(b - x) < 0.02);
+                assert!(abs_f32(c - x) < 0.02);
+            }
+        }
     }
 }
