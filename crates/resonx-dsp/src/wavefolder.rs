@@ -128,7 +128,7 @@ impl Default for Wavefolder {
 #[cfg(test)]
 mod tests {
     use super::Wavefolder;
-    use crate::math::{abs_f32, fast_sin, TAU};
+    use crate::math::{abs_f32, fast_cos, fast_sin, TAU};
 
     #[test]
     fn test_wavefolder_parameter_clamping_and_non_finite() {
@@ -193,5 +193,31 @@ mod tests {
         }
         assert!(abs_f32(h3_clean) < 0.05);
         assert!(abs_f32(h3_hot) > 5.0);
+    }
+
+    #[test]
+    fn test_wavefolder_symmetry_bias_and_even_harmonics() {
+        let sym = Wavefolder::with_params(3.0, 0.0, 1.0);
+        let pos = Wavefolder::with_params(3.0, 0.4, 1.0);
+        let neg = Wavefolder::with_params(3.0, -0.4, 1.0);
+        for x in [0.2, 0.4, 0.7, 0.9] {
+            assert!(abs_f32(sym.process_sample(x) + sym.process_sample(-x)) < 1e-6);
+            assert!(abs_f32(neg.process_sample(x) + pos.process_sample(-x)) < 1e-6);
+        }
+        assert!(abs_f32(pos.process_sample(0.4) + pos.process_sample(-0.4)) > 0.2);
+
+        let mut h2_sym = 0.0_f32;
+        let mut h2_asym = 0.0_f32;
+        for i in 0..64 {
+            let phase = (i as f32) * TAU / 64.0;
+            let sample = 0.7 * fast_sin(phase);
+            let y_asym = pos.process_sample(sample);
+            assert!((-1.0..=1.0).contains(&y_asym));
+            let basis2 = fast_cos(2.0 * phase);
+            h2_sym += sym.process_sample(sample) * basis2;
+            h2_asym += y_asym * basis2;
+        }
+        assert!(abs_f32(h2_sym) < 0.05);
+        assert!(abs_f32(h2_asym) > 2.0);
     }
 }
