@@ -1,14 +1,32 @@
 //! Zero-allocation no_std stereo Schroeder reverb network.
 
+use crate::math::clamp_f32;
+
 const MAX_COMB_LEN: usize = 1408;
 const MAX_ALLPASS_LEN: usize = 600;
 const ALLPASS_FEEDBACK: f32 = 0.5;
 const STEREO_SPREAD: usize = 23;
 const COMB_TUNINGS: [usize; 4] = [1116, 1188, 1277, 1356];
 const ALLPASS_TUNINGS: [usize; 2] = [556, 441];
+const MAX_ROOM_SIZE: f32 = 0.98;
 const DEFAULT_ROOM_SIZE: f32 = 0.75;
 const DEFAULT_DAMPING: f32 = 0.25;
 const DEFAULT_MIX: f32 = 0.3;
+
+#[inline]
+fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    if value.is_nan() {
+        fallback
+    } else if value.is_infinite() {
+        if value.is_sign_positive() {
+            max
+        } else {
+            min
+        }
+    } else {
+        clamp_f32(value, min, max)
+    }
+}
 
 #[inline]
 fn sanitize_sample(sample: f32) -> f32 {
@@ -141,6 +159,36 @@ impl StereoReverb {
             damping: DEFAULT_DAMPING,
             mix: DEFAULT_MIX,
         }
+    }
+
+    /// Returns the feedback room size parameter in `0.0..=0.98`.
+    pub fn room_size(&self) -> f32 {
+        self.room_size
+    }
+
+    /// Returns the high-frequency damping factor in `0.0..=1.0`.
+    pub fn damping(&self) -> f32 {
+        self.damping
+    }
+
+    /// Returns the dry/wet mix ratio in `0.0..=1.0`.
+    pub fn mix(&self) -> f32 {
+        self.mix
+    }
+
+    /// Sets room size clamped to `0.0..=0.98`, defaulting on `NaN`.
+    pub fn set_room_size(&mut self, room_size: f32) {
+        self.room_size = sanitize_param(room_size, 0.0, MAX_ROOM_SIZE, DEFAULT_ROOM_SIZE);
+    }
+
+    /// Sets damping factor clamped to `0.0..=1.0`, defaulting on `NaN`.
+    pub fn set_damping(&mut self, damping: f32) {
+        self.damping = sanitize_param(damping, 0.0, 1.0, DEFAULT_DAMPING);
+    }
+
+    /// Sets dry/wet mix clamped to `0.0..=1.0`, defaulting on `NaN`.
+    pub fn set_mix(&mut self, mix: f32) {
+        self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
     }
 }
 
