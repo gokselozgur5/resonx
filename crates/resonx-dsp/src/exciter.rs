@@ -168,6 +168,13 @@ impl HarmonicExciter {
         };
         sanitize_sample(out)
     }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
+    }
 }
 
 impl Default for HarmonicExciter {
