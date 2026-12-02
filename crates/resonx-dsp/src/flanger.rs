@@ -390,4 +390,53 @@ mod tests {
         }
         assert!(max_diff > 0.05, "expected stereo spread, got {max_diff}");
     }
+
+    #[test]
+    fn test_stereo_flanger_zero_input_reset_and_block_parity() {
+        let mut frame = StereoFlanger::<16>::new(1_000.0);
+        frame.set_rate_hz(4.0);
+        frame.set_base_delay_samples(6.0);
+        frame.set_depth_samples(3.0);
+        frame.set_feedback(0.6);
+        frame.set_mix(0.75);
+
+        for _ in 0..32 {
+            let (l, r) = frame.process_frame(0.0, -0.0);
+            assert_eq!(
+                (l.to_bits(), r.to_bits()),
+                (0.0_f32.to_bits(), 0.0_f32.to_bits())
+            );
+        }
+        frame.reset();
+        let mut block = frame.clone();
+
+        let mut left = [1.0, f32::NAN, -0.5, 0.25, 0.0, f32::INFINITY];
+        let mut right = [0.0, -0.5, 0.5, f32::NEG_INFINITY];
+        let (mut exp_l, mut exp_r) = (left, right);
+        for (l, r) in exp_l.iter_mut().zip(exp_r.iter_mut()) {
+            (*l, *r) = frame.process_frame(*l, *r);
+        }
+
+        block.process_block(&mut left, &mut right);
+        assert_eq!(&left[..4], &exp_l[..4]);
+        assert_eq!(right, exp_r);
+        assert!(left[..4].iter().chain(right.iter()).all(|s| s.is_finite()));
+        assert_eq!((left[4], left[5]), (0.0, f32::INFINITY));
+
+        block.reset();
+        for _ in 0..16 {
+            assert_eq!(block.process_frame(0.0, 0.0), (0.0, 0.0));
+        }
+        block.reset();
+        let mut fresh = StereoFlanger::<16>::new(1_000.0);
+        fresh.set_rate_hz(4.0);
+        fresh.set_base_delay_samples(6.0);
+        fresh.set_depth_samples(3.0);
+        fresh.set_feedback(0.6);
+        fresh.set_mix(0.75);
+        assert_eq!(
+            block.process_frame(0.6, -0.3),
+            fresh.process_frame(0.6, -0.3)
+        );
+    }
 }
