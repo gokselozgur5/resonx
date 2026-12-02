@@ -260,4 +260,49 @@ mod tests {
         assert!(energy(&punchy[..240]) > dry_onset * 2.5);
         assert!(energy(&punchy[1_920..]) < dry_tail * 0.6);
     }
+
+    #[test]
+    fn test_transient_shaper_reset_block_parity_and_silence() {
+        let mut z = TS::default();
+        for bad in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(z.process_sample(bad).to_bits(), 0);
+        }
+        assert_eq!(z, TS::default());
+        z.set_attack(1.0);
+        z.set_sustain(1.0);
+        assert!(z.process_sample(f32::MAX).is_finite());
+        assert!(z.process_sample(-f32::MAX).is_finite());
+
+        let mut sample_ts = TS::new(48_000.0);
+        sample_ts.set_attack(0.75);
+        sample_ts.set_sustain(-0.5);
+        let fresh = sample_ts;
+        let mut block_ts = sample_ts;
+        let mut hi_sr = sample_ts;
+        hi_sr.set_sample_rate_hz(96_000.0);
+
+        let mut block = [0.0, 0.5, -0.5, 0.4, 0.1, f32::NAN, f32::INFINITY, -0.1];
+        let mut expected = block;
+        for s in &mut expected {
+            *s = sample_ts.process_sample(*s);
+        }
+        assert_ne!(hi_sr.process_sample(0.5), expected[1]);
+        let mut replayed = block;
+        block_ts.process_block(&mut block);
+        assert!(block
+            .iter()
+            .zip(expected.iter())
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert_eq!(block_ts, sample_ts);
+
+        block_ts.reset();
+        assert_eq!(block_ts, fresh);
+        block_ts.process_block(&mut []);
+        assert_eq!(block_ts, fresh);
+        block_ts.process_block(&mut replayed);
+        assert!(replayed
+            .iter()
+            .zip(expected.iter())
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
 }
