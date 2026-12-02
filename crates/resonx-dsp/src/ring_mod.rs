@@ -218,4 +218,33 @@ mod tests {
         assert!(abs_f32(tone_power(&buf, 750.0, 8_000.0) - 0.25) < 1e-3);
         assert!(abs_f32(tone_power(&buf, 1_250.0, 8_000.0) - 0.25) < 1e-3);
     }
+
+    #[test]
+    fn test_ring_modulator_dry_wet_mix_and_reset() {
+        let mut dry = RingModulator::new(8.0);
+        dry.set_carrier_hz(2.0);
+        dry.set_mix(0.0);
+        for x in [0.4, -0.75, 0.2, 0.9] {
+            assert_eq!(dry.process_sample(x), x);
+        }
+
+        let mut blend = RingModulator::new(8.0);
+        blend.set_carrier_hz(2.0);
+        blend.set_mix(0.5);
+        assert_eq!(blend.process_sample(0.8), 0.4);
+        assert!(abs_f32(blend.process_sample(0.8) - 0.8) < 1e-4);
+        assert!(abs_f32(blend.process_sample(0.8) - 0.4) < 1e-4);
+        assert!(abs_f32(blend.process_sample(0.8)) < 1e-4);
+
+        blend.reset();
+        assert_eq!(
+            (blend.sample_rate_hz(), blend.carrier_hz(), blend.mix()),
+            (8.0, 2.0, 0.5)
+        );
+        let mut fresh = RingModulator::new(8.0);
+        fresh.set_carrier_hz(2.0);
+        fresh.set_mix(0.5);
+        assert_eq!(blend, fresh);
+        assert_eq!(blend.process_sample(0.8), fresh.process_sample(0.8));
+    }
 }
