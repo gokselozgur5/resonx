@@ -237,4 +237,23 @@ mod tests {
         }
         assert_eq!(s.process_sample(-0.0).to_bits(), 0);
     }
+
+    #[test]
+    fn test_slew_limiter_zero_input_silence_and_finite_safety() {
+        let mut s = S::new(1_000.0);
+        for v in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(s.process_sample(v).to_bits(), 0);
+            assert_eq!(s.value().to_bits(), 0);
+        }
+        assert!(s.process_sample(f32::MAX).is_finite());
+        assert!(s.process_sample(-f32::MAX).is_finite());
+        s.reset();
+        for _ in 0..5 {
+            s.process_sample(1.0);
+        }
+        for _ in 0..6 {
+            s.process_sample(0.0);
+        }
+        assert_eq!(s.value().to_bits(), 0);
+    }
 }
