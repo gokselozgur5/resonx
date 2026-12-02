@@ -46,3 +46,33 @@ pub struct HarmonicExciter {
     prev_sat: f32,
     prev_dc: f32,
 }
+
+impl HarmonicExciter {
+    /// Creates a harmonic exciter with defaults (`3500.0` Hz cutoff, `2.5` drive, `0.3` mix).
+    pub fn new(sample_rate_hz: f32) -> Self {
+        let sr = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        let (hp_k, hp_p) = compute_hpf_coeffs(sr, DEFAULT_CUTOFF_HZ);
+        Self {
+            sample_rate_hz: sr,
+            cutoff_hz: DEFAULT_CUTOFF_HZ,
+            drive: DEFAULT_DRIVE,
+            mix: DEFAULT_MIX,
+            hp_k,
+            hp_p,
+            hp_z1: 0.0,
+            prev_sat: 0.0,
+            prev_dc: 0.0,
+        }
+    }
+}
+
+impl Default for HarmonicExciter {
+    fn default() -> Self {
+        Self::new(DEFAULT_SAMPLE_RATE_HZ)
+    }
+}
