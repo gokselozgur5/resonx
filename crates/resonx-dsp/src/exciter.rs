@@ -302,4 +302,50 @@ mod tests {
                 > tone_mag_sq(&attenuated, 3_200.0, 48_000.0) * 100.0
         );
     }
+
+    #[test]
+    fn test_harmonic_exciter_reset_block_parity_and_silence() {
+        let mut z = HE::default();
+        for bad in [0.0, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(z.process_sample(bad).to_bits(), 0);
+        }
+        assert_eq!(z, HE::default());
+        assert!(z.process_sample(f32::MAX).is_finite());
+        assert!(z.process_sample(-f32::MAX).is_finite());
+
+        let mut sample_ex = HE::new(48_000.0);
+        sample_ex.set_cutoff_hz(4_000.0);
+        sample_ex.set_drive(3.5);
+        sample_ex.set_mix(0.45);
+        let fresh = sample_ex;
+        let mut block_ex = sample_ex;
+
+        let mut block = [0.0_f32; 256];
+        for (i, s) in block.iter_mut().enumerate() {
+            *s = 0.65 * fast_sin(TAU * 5_500.0 * (i as f32) / 48_000.0);
+        }
+        block[100] = f32::NAN;
+        block[101] = f32::INFINITY;
+        let mut expected = block;
+        for s in &mut expected {
+            *s = sample_ex.process_sample(*s);
+        }
+        let mut replayed = block;
+        block_ex.process_block(&mut block);
+        assert!(block
+            .iter()
+            .zip(expected.iter())
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert_eq!(block_ex, sample_ex);
+
+        block_ex.reset();
+        assert_eq!(block_ex, fresh);
+        block_ex.process_block(&mut []);
+        assert_eq!(block_ex, fresh);
+        block_ex.process_block(&mut replayed);
+        assert!(replayed
+            .iter()
+            .zip(expected.iter())
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
 }
