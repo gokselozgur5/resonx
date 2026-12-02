@@ -1,6 +1,8 @@
 //! Zero-allocation no_std 4-stage allpass phaser modulator.
 
-use crate::math::{abs_f32, clamp_f32, fast_cos, fast_sin, PI};
+use crate::math::{
+    abs_f32, clamp_f32, fast_cos, fast_exp2, fast_log2, fast_sin, FloatExt, PI, TAU,
+};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -178,6 +180,43 @@ impl Phaser {
         self.stages = [AllpassStage::default(); STAGES];
         self.last_out = 0.0;
         self.lfo_phase = 0.0;
+    }
+
+    #[inline]
+    fn sweep_freq_hz(&self) -> f32 {
+        let (lo, hi) = (
+            self.min_freq_hz.min(self.max_freq_hz),
+            self.min_freq_hz.max(self.max_freq_hz),
+        );
+        if lo == hi {
+            return lo;
+        }
+        let lfo = 0.5 * (1.0 - fast_cos(self.lfo_phase * TAU));
+        clamp_f32(lo * fast_exp2(lfo * fast_log2(hi / lo)), lo, hi)
+    }
+
+    /// Processes a single mono audio sample through the 4-stage allpass phaser without allocating.
+    #[inline]
+    pub fn process_sample(&mut self, input: f32) -> f32 {
+        let x = sanitize_sample(input);
+        let coeff = allpass_coeff(self.sweep_freq_hz(), self.sample_rate_hz);
+        let mut sig = sanitize_sample(x + self.last_out * self.feedback);
+        for stage in &mut self.stages {
+            sig = stage.process(sig, coeff);
+        }
+        self.last_out = sig;
+        self.lfo_phase += self.rate_hz / self.sample_rate_hz;
+        if self.lfo_phase >= 1.0 {
+            self.lfo_phase -= self.lfo_phase.floor_approx();
+        }
+        sanitize_sample(x * (1.0 - self.mix) + sig * self.mix)
+    }
+
+    /// Processes a mono audio buffer in place without allocating.
+    pub fn process_block(&mut self, block: &mut [f32]) {
+        for sample in block.iter_mut() {
+            *sample = self.process_sample(*sample);
+        }
     }
 }
 
