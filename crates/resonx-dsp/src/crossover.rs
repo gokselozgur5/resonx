@@ -26,6 +26,14 @@ struct SvfStage {
     ic2eq: f32,
 }
 
+impl SvfStage {
+    #[inline]
+    fn reset(&mut self) {
+        self.ic1eq = 0.0;
+        self.ic2eq = 0.0;
+    }
+}
+
 /// Zero-allocation 4th-order Linkwitz-Riley (LR4) 2-band phase-coherent crossover.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Crossover2Band {
@@ -70,6 +78,45 @@ impl Crossover2Band {
             stage_lp: SvfStage::default(),
             stage_hp: SvfStage::default(),
         }
+    }
+
+    /// Returns the configured sample rate in Hertz (`1.0..=384000.0`).
+    pub fn sample_rate_hz(&self) -> f32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the crossover frequency in Hertz (`40.0..=16000.0`).
+    pub fn cutoff_hz(&self) -> f32 {
+        self.cutoff_hz
+    }
+
+    /// Resets all internal filter integrator states without altering parameters.
+    pub fn reset(&mut self) {
+        self.stage_in.reset();
+        self.stage_lp.reset();
+        self.stage_hp.reset();
+    }
+
+    #[inline]
+    fn update_coeffs(&mut self) {
+        (self.a1, self.a2, self.a3) = compute_svf_coeffs(self.sample_rate_hz, self.cutoff_hz);
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz = sanitize_param(
+            sample_rate_hz,
+            MIN_SAMPLE_RATE_HZ,
+            MAX_SAMPLE_RATE_HZ,
+            DEFAULT_SAMPLE_RATE_HZ,
+        );
+        self.update_coeffs();
+    }
+
+    /// Sets crossover frequency clamped to `40.0..=16000.0` Hz, defaulting on `NaN`.
+    pub fn set_cutoff_hz(&mut self, cutoff_hz: f32) {
+        self.cutoff_hz = sanitize_param(cutoff_hz, MIN_CUTOFF_HZ, MAX_CUTOFF_HZ, DEFAULT_CUTOFF_HZ);
+        self.update_coeffs();
     }
 }
 
