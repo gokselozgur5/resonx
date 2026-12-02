@@ -169,6 +169,7 @@ impl Default for Crossover2Band {
 #[cfg(test)]
 mod tests {
     use super::Crossover2Band as C2B;
+    use crate::math::{abs_f32, fast_sin, TAU};
 
     type Spec = (fn(&mut C2B, f32), fn(&C2B) -> f32, [f32; 4]);
 
@@ -212,5 +213,40 @@ mod tests {
                 assert_eq!(get(&xo).to_bits(), exp.to_bits());
             }
         }
+    }
+
+    fn measure_bands(cutoff_hz: f32, freq_hz: f32, sample_rate_hz: f32) -> (f32, f32, f32, f32) {
+        let mut xo = C2B::new(sample_rate_hz);
+        xo.set_cutoff_hz(cutoff_hz);
+        let step = TAU * freq_hz / sample_rate_hz;
+        let (mut in_e, mut lo_e, mut hi_e, mut sum_e) = (0.0_f32, 0.0_f32, 0.0_f32, 0.0_f32);
+        for n in 0..4_096 {
+            let x = 0.8 * fast_sin(n as f32 * step);
+            let (lo, hi) = xo.process_sample(x);
+            if n >= 2_048 {
+                let s = lo + hi;
+                in_e += x * x;
+                lo_e += lo * lo;
+                hi_e += hi * hi;
+                sum_e += s * s;
+            }
+        }
+        (in_e, lo_e, hi_e, sum_e)
+    }
+
+    #[test]
+    fn test_crossover_band_separation_and_cutoff_shift() {
+        let (in_lo, lo_pass, lo_rej, _) = measure_bands(1_000.0, 125.0, 48_000.0);
+        assert!(lo_pass > in_lo * 0.99 && lo_rej < in_lo * 1e-4);
+
+        let (in_hi, hi_rej, hi_pass, _) = measure_bands(1_000.0, 8_000.0, 48_000.0);
+        assert!(hi_pass > in_hi * 0.99 && hi_rej < in_hi * 1e-4);
+
+        let (in_fc, fc_lo, fc_hi, _) = measure_bands(1_000.0, 1_000.0, 48_000.0);
+        assert!(abs_f32(fc_lo / in_fc - 0.25) < 0.01 && abs_f32(fc_hi / in_fc - 0.25) < 0.01);
+
+        let (_, lo_250, hi_250, _) = measure_bands(250.0, 1_000.0, 48_000.0);
+        let (_, lo_4k, hi_4k, _) = measure_bands(4_000.0, 1_000.0, 48_000.0);
+        assert!(hi_250 > lo_250 * 100.0 && lo_4k > hi_4k * 100.0);
     }
 }
