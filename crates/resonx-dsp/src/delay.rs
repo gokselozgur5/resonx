@@ -1,7 +1,25 @@
 //! Zero-allocation stereo feedback delay with ping-pong cross-feed and damping.
 
+use crate::math::clamp_f32;
+
+const MAX_FEEDBACK: f32 = 0.98;
 const DEFAULT_FEEDBACK: f32 = 0.4;
 const DEFAULT_MIX: f32 = 0.5;
+
+#[inline]
+fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    if value.is_nan() {
+        fallback
+    } else if value.is_infinite() {
+        if value.is_sign_positive() {
+            max
+        } else {
+            min
+        }
+    } else {
+        clamp_f32(value, min, max)
+    }
+}
 
 /// Fixed-capacity zero-allocation stereo delay line with ping-pong and damping.
 #[allow(dead_code)]
@@ -59,6 +77,31 @@ impl<const N: usize> StereoDelay<N> {
     /// Returns the dry/wet mix ratio in `0.0..=1.0`.
     pub fn mix(&self) -> f32 {
         self.mix
+    }
+
+    /// Sets delay length in samples clamped to `1..=N` (or `0` when `N == 0`).
+    pub fn set_delay_samples(&mut self, samples: usize) {
+        self.delay_samples = if N == 0 { 0 } else { samples.clamp(1, N) };
+    }
+
+    /// Sets feedback amount clamped to `0.0..=0.98`, defaulting on `NaN`.
+    pub fn set_feedback(&mut self, feedback: f32) {
+        self.feedback = sanitize_param(feedback, 0.0, MAX_FEEDBACK, DEFAULT_FEEDBACK);
+    }
+
+    /// Sets ping-pong cross-feed clamped to `0.0..=1.0`, defaulting to `0.0` on `NaN`.
+    pub fn set_cross_feed(&mut self, cross_feed: f32) {
+        self.cross_feed = sanitize_param(cross_feed, 0.0, 1.0, 0.0);
+    }
+
+    /// Sets feedback damping factor clamped to `0.0..=1.0`, defaulting to `0.0` on `NaN`.
+    pub fn set_damping(&mut self, damping: f32) {
+        self.damping = sanitize_param(damping, 0.0, 1.0, 0.0);
+    }
+
+    /// Sets dry/wet mix clamped to `0.0..=1.0`, defaulting on `NaN`.
+    pub fn set_mix(&mut self, mix: f32) {
+        self.mix = sanitize_param(mix, 0.0, 1.0, DEFAULT_MIX);
     }
 
     /// Clears delay buffers and damping state without altering parameters.
