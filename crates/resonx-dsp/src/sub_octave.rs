@@ -1,6 +1,6 @@
 //! Zero-allocation no_std analog-style sub-octave frequency divider.
 
-use crate::math::{clamp_f32, fast_exp2, TAU};
+use crate::math::{abs_f32, clamp_f32, fast_exp2, TAU};
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const MIN_SAMPLE_RATE_HZ: f32 = 1.0;
@@ -32,6 +32,27 @@ fn time_coeff(time_ms: f32, sample_rate_hz: f32) -> f32 {
 fn smooth_coeff(cutoff_hz: f32, sample_rate_hz: f32) -> f32 {
     let decay = -core::f32::consts::LOG2_E * TAU * cutoff_hz / sample_rate_hz;
     clamp_f32(fast_exp2(decay), 0.0, 0.999_999_9)
+}
+
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() && abs_f32(sample) >= 1e-30 {
+        sample
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn one_pole(state: f32, target: f32, coeff: f32) -> f32 {
+    let next = coeff * state + (1.0 - coeff) * target;
+    if !next.is_finite() {
+        target
+    } else if target == 0.0 && abs_f32(next) < 1e-6 {
+        0.0
+    } else {
+        next
+    }
 }
 
 /// Zero-allocation analog-style `-1`/`-2` octave flip-flop frequency divider.
