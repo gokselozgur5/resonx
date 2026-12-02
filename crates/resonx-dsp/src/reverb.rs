@@ -309,4 +309,50 @@ mod tests {
         let dark = tail_energy(0.85, 0.8);
         assert!(dark < bright * 0.5, "bright={bright}, dark={dark}");
     }
+
+    #[test]
+    fn test_stereo_reverb_decorrelation_and_zero_silence() {
+        let mut reverb = StereoReverb::new();
+        reverb.set_room_size(0.9);
+        reverb.set_mix(1.0);
+        for _ in 0..2048 {
+            assert_eq!(reverb.process_frame(0.0, -0.0), (0.0, 0.0));
+        }
+
+        let _ = reverb.process_frame(1.0, 1.0);
+        let mut max_diff = 0.0_f32;
+        for _ in 0..2048 {
+            let (l, r) = reverb.process_frame(0.0, 0.0);
+            max_diff = max_diff.max((l - r).abs());
+        }
+        assert!(max_diff > 0.05, "expected stereo decorrelation: {max_diff}");
+    }
+
+    #[test]
+    fn test_stereo_reverb_reset_and_block_parity() {
+        let mut frame_verb = StereoReverb::new();
+        frame_verb.set_room_size(0.85);
+        frame_verb.set_damping(0.3);
+        frame_verb.set_mix(0.6);
+        let mut block_verb = frame_verb.clone();
+
+        let mut left = [1.0, f32::NAN, -0.5, 0.25, 0.0, f32::INFINITY];
+        let mut right = [0.0, -0.5, 0.5, f32::NEG_INFINITY];
+        let (mut exp_l, mut exp_r) = (left, right);
+        for (l, r) in exp_l.iter_mut().zip(exp_r.iter_mut()) {
+            (*l, *r) = frame_verb.process_frame(*l, *r);
+        }
+        block_verb.process_block(&mut left, &mut right);
+        assert_eq!(&left[..4], &exp_l[..4]);
+        assert_eq!(right, exp_r);
+        assert_eq!((left[4], left[5]), (0.0, f32::INFINITY));
+
+        for _ in 0..1500 {
+            let _ = block_verb.process_frame(0.0, 0.0);
+        }
+        block_verb.reset();
+        for _ in 0..2048 {
+            assert_eq!(block_verb.process_frame(0.0, 0.0), (0.0, 0.0));
+        }
+    }
 }
