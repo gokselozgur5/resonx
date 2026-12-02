@@ -39,4 +39,32 @@ impl<const N: usize> CombFilter<N> {
             filter_store: 0.0,
         }
     }
+
+    /// Returns the delay length in samples (`1.0..=(N - 1).max(1)`).
+    pub fn delay_samples(&self) -> f32 {
+        self.delay_samples
+    }
+
+    /// Returns the feedback gain in `-0.995..=0.995`.
+    pub fn feedback(&self) -> f32 {
+        self.feedback
+    }
+
+    /// Returns the high-frequency damping factor in `0.0..=1.0`.
+    pub fn damping(&self) -> f32 {
+        self.damping
+    }
+
+    /// Clears the delay buffer and damping filter state without altering parameters.
+    pub fn reset(&mut self) {
+        self.buffer.fill(0.0);
+        self.write_idx = 0;
+        self.filter_store = 0.0;
+    }
+}
+
+impl<const N: usize> Default for CombFilter<N> {
+    fn default() -> Self {
+        Self::new()
+    }
 }
