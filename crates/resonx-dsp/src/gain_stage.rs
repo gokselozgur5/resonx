@@ -150,6 +150,7 @@ impl Default for GainStage {
 #[cfg(test)]
 mod tests {
     use super::GainStage;
+    use crate::math::abs_f32;
 
     #[test]
     fn test_gain_stage_defaults_clamping_and_setters() {
@@ -180,5 +181,26 @@ mod tests {
         assert!(stage.is_phase_inverted());
         stage.set_mute(true);
         assert!(stage.is_muted());
+    }
+
+    #[test]
+    fn test_gain_stage_unity_and_db_scaling() {
+        let unity = GainStage::new();
+        for x in [-0.85_f32, -0.25, 0.0, 0.375, 0.9] {
+            assert_eq!(unity.process_sample(x).to_bits(), x.to_bits());
+        }
+
+        let boost = GainStage::with_gain_db(6.0);
+        assert!(abs_f32(boost.gain_linear() - 1.995_262_3) < 2e-3);
+        assert_eq!(boost.process_sample(0.25), 0.25 * boost.gain_linear());
+
+        let cut = GainStage::with_gain_db(-6.0);
+        assert!(abs_f32(cut.gain_linear() - 0.501_187_2) < 2e-3);
+        assert_eq!(cut.process_sample(-0.8), -0.8 * cut.gain_linear());
+
+        let min_stage = GainStage::with_gain_db(-60.0);
+        let max_stage = GainStage::with_gain_db(24.0);
+        assert!(abs_f32(min_stage.gain_linear() - 0.001) < 1e-4);
+        assert!(abs_f32(max_stage.gain_linear() - 15.848_932) < 2e-2);
     }
 }
