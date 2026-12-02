@@ -4,8 +4,11 @@ use crate::math::clamp_f32;
 
 const DEFAULT_SAMPLE_RATE_HZ: f32 = 44_100.0;
 const DEFAULT_RATE_HZ: f32 = 4.0;
+const MIN_RATE_HZ: f32 = 0.05;
+const MAX_RATE_HZ: f32 = 25.0;
 const DEFAULT_DEPTH: f32 = 0.75;
 const DEFAULT_STEREO_PHASE_DEG: f32 = 0.0;
+const MAX_STEREO_PHASE_DEG: f32 = 360.0;
 
 #[inline]
 fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
@@ -57,6 +60,35 @@ impl StereoTremolo {
     /// Returns the right-channel LFO phase offset in degrees (`0.0..=360.0`).
     pub fn stereo_phase_deg(&self) -> f32 {
         self.stereo_phase_deg
+    }
+
+    /// Sets sample rate in Hertz clamped to `1.0..=384000.0`, defaulting on `NaN`.
+    pub fn set_sample_rate_hz(&mut self, sample_rate_hz: f32) {
+        self.sample_rate_hz =
+            sanitize_param(sample_rate_hz, 1.0, 384_000.0, DEFAULT_SAMPLE_RATE_HZ);
+        self.phase_inc = self.rate_hz / self.sample_rate_hz;
+    }
+
+    /// Sets LFO modulation rate in Hertz clamped to `0.05..=25.0`, defaulting on `NaN`.
+    pub fn set_rate_hz(&mut self, rate_hz: f32) {
+        self.rate_hz = sanitize_param(rate_hz, MIN_RATE_HZ, MAX_RATE_HZ, DEFAULT_RATE_HZ);
+        self.phase_inc = self.rate_hz / self.sample_rate_hz;
+    }
+
+    /// Sets LFO modulation depth clamped to `0.0..=1.0`, defaulting on `NaN`.
+    pub fn set_depth(&mut self, depth: f32) {
+        self.depth = sanitize_param(depth, 0.0, 1.0, DEFAULT_DEPTH);
+    }
+
+    /// Sets right-channel LFO phase offset clamped to `0.0..=360.0` deg, defaulting on `NaN`.
+    pub fn set_stereo_phase_deg(&mut self, stereo_phase_deg: f32) {
+        self.stereo_phase_deg = sanitize_param(
+            stereo_phase_deg,
+            0.0,
+            MAX_STEREO_PHASE_DEG,
+            DEFAULT_STEREO_PHASE_DEG,
+        );
+        self.stereo_phase_offset = self.stereo_phase_deg / MAX_STEREO_PHASE_DEG;
     }
 }
 
