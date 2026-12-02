@@ -17,6 +17,7 @@ pub mod math;
 pub mod osc;
 pub mod reverb;
 pub mod ring_mod;
+pub mod stereo_width;
 pub mod synth;
 pub mod tremolo;
 
@@ -31,4 +32,5 @@ pub use gate::NoiseGate;
 pub use limiter::SoftLimiter;
 pub use reverb::StereoReverb;
 pub use ring_mod::RingModulator;
+pub use stereo_width::StereoWidth;
 pub use tremolo::StereoTremolo;
