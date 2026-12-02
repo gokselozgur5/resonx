@@ -18,9 +18,47 @@ fn sanitize_param(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
     clamp_f32(if value.is_nan() { fallback } else { value }, min, max)
 }
 
+#[inline]
+fn sanitize_sample(s: f32) -> f32 {
+    if s.is_finite() && s != 0.0 {
+        s
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn read_interpolated<const N: usize>(buf: &[f32; N], write_idx: usize, d: f32) -> f32 {
+    let off0 = (d as usize).min(N - 1);
+    let frac = d - (off0 as f32);
+    let s0 = buf[(write_idx + N - off0) % N];
+    let s1 = buf[(write_idx + N - (off0 + 1).min(N - 1)) % N];
+    s0 * (1.0 - frac) + s1 * frac
+}
+
+#[inline]
+fn step_line<const N: usize>(buf: &mut [f32; N], idx: usize, x: f32, delay: f32, fb: f32) -> f32 {
+    if N == 1 {
+        buf[0] = x;
+        return x;
+    }
+    let d = clamp_f32(delay, 0.0, (N - 1) as f32);
+    let fb_tap = read_interpolated(buf, idx, if d < 1.0 { 1.0 } else { d });
+    buf[idx] = sanitize_sample(x + fb_tap * fb);
+    if d >= 1.0 {
+        fb_tap
+    } else {
+        read_interpolated(buf, idx, d)
+    }
+}
+
 /// Fixed-capacity zero-allocation stereo flanger with feedback resonance.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StereoFlanger<const N: usize> {
+    left_buf: [f32; N],
+    right_buf: [f32; N],
+    write_idx: usize,
+    lfo_phase: f32,
     sample_rate_hz: f32,
     rate_hz: f32,
     depth_samples: f32,
@@ -34,6 +72,10 @@ impl<const N: usize> StereoFlanger<N> {
     pub fn new(sample_rate_hz: f32) -> Self {
         let max_delay = N.saturating_sub(1) as f32;
         Self {
+            left_buf: [0.0; N],
+            right_buf: [0.0; N],
+            write_idx: 0,
+            lfo_phase: 0.0,
             sample_rate_hz: sanitize_param(
                 sample_rate_hz,
                 MIN_SAMPLE_RATE_HZ,
