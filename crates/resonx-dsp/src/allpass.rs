@@ -161,8 +161,26 @@ impl Default for BiquadAllpass {
 #[cfg(test)]
 mod tests {
     use super::BiquadAllpass as AP;
+    use crate::math::{abs_f32, fast_sin, TAU};
 
     type Case = (fn(&mut AP, f32), fn(&AP) -> f32, [f32; 4]);
+
+    fn probe_tone(ap: &mut AP, freq_hz: f32) -> (f32, f32, f32) {
+        ap.reset();
+        let step = TAU * freq_hz / ap.sample_rate_hz();
+        for n in 0..8192 {
+            let _ = ap.process_sample(fast_sin(n as f32 * step));
+        }
+        let (mut in_e, mut out_e, mut dot) = (0.0_f32, 0.0_f32, 0.0_f32);
+        for n in 8192..12992 {
+            let x = fast_sin(n as f32 * step);
+            let y = ap.process_sample(x);
+            in_e += x * x;
+            out_e += y * y;
+            dot += x * y;
+        }
+        (in_e / 4800.0, out_e / 4800.0, dot / 4800.0)
+    }
 
     #[test]
     #[allow(clippy::approx_constant)]
@@ -200,6 +218,32 @@ mod tests {
             ] {
                 set(&mut ap, v);
                 assert_eq!(get(&ap).to_bits(), exp.to_bits());
+            }
+        }
+    }
+
+    #[test]
+    fn test_biquad_allpass_unity_magnitude_across_frequencies() {
+        let mut ap = AP::new(48_000.0);
+        for _ in 0..4095 {
+            let _ = ap.process_sample(1.0);
+        }
+        assert!(abs_f32(ap.process_sample(1.0) - 1.0) < 1e-4);
+
+        for (center_hz, q, probe_freqs) in [
+            (1_000.0, ap.q(), [50.0, 1_000.0, 12_000.0, 18_000.0]),
+            (2_500.0, 8.0, [100.0, 2_500.0, 10_000.0, 15_000.0]),
+            (500.0, 0.25, [40.0, 500.0, 4_000.0, 8_000.0]),
+        ] {
+            ap.set_freq_hz(center_hz);
+            ap.set_q(q);
+            for probe_hz in probe_freqs {
+                let (in_e, out_e, _) = probe_tone(&mut ap, probe_hz);
+                let ratio = out_e / in_e;
+                assert!(
+                    abs_f32(ratio - 1.0) < 1e-3,
+                    "center={center_hz}, q={q}, probe={probe_hz}: ratio={ratio}"
+                );
             }
         }
     }
