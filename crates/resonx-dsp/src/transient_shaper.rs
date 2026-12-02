@@ -147,3 +147,47 @@ impl Default for TransientShaper {
         Self::new(DEFAULT_SAMPLE_RATE_HZ)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::TransientShaper as TS;
+    use crate::math::{fast_sin, TAU};
+
+    type Spec = (fn(&mut TS, f32), fn(&TS) -> f32, [f32; 4]);
+
+    #[test]
+    fn test_transient_shaper_parameter_clamping_and_non_finite() {
+        let mut ts = TS::default();
+        assert_eq!(ts, TS::new(44_100.0));
+        assert_eq!(
+            (ts.sample_rate_hz(), ts.attack(), ts.sustain()),
+            (44_100.0, 0.0, 0.0)
+        );
+        for (sr, exp) in [(f32::NAN, 44_100.0), (0.0, 1.0), (5e5, 384_000.0)] {
+            assert_eq!(TS::new(sr).sample_rate_hz(), exp);
+        }
+        let specs: [Spec; 3] = [
+            (
+                TS::set_sample_rate_hz,
+                TS::sample_rate_hz,
+                [1.0, 384_000.0, 44_100.0, 48_000.0],
+            ),
+            (TS::set_attack, TS::attack, [-1.0, 1.0, 0.0, 0.65]),
+            (TS::set_sustain, TS::sustain, [-1.0, 1.0, 0.0, -0.45]),
+        ];
+        for (set, get, [lo, hi, def, mid]) in specs {
+            for (v, exp) in [
+                (lo - 10.0, lo),
+                (f32::NEG_INFINITY, lo),
+                (hi + 10.0, hi),
+                (f32::INFINITY, hi),
+                (f32::NAN, def),
+                (-0.0, if lo <= 0.0 { 0.0 } else { lo }),
+                (mid, mid),
+            ] {
+                set(&mut ts, v);
+                assert_eq!(get(&ts).to_bits(), exp.to_bits());
+            }
+        }
+    }
+}
