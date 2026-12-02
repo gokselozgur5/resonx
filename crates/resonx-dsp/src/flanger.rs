@@ -250,4 +250,37 @@ mod tests {
         let mut one_cap = StereoFlanger::<1>::default();
         assert_eq!(one_cap.process_frame(0.8, -0.4), (0.8, -0.4));
     }
+
+    #[test]
+    fn test_stereo_flanger_delay_feedback_and_mix_clamping() {
+        let mut f = StereoFlanger::<16>::default();
+        for (v, exp) in [(-1.0, 0.0), (100.0, 15.0), (f32::NAN, 3.75)] {
+            f.set_depth_samples(v);
+            assert_eq!(f.depth_samples(), exp);
+        }
+        for (v, exp) in [(-1.0, 0.0), (100.0, 15.0), (f32::NAN, 7.5)] {
+            f.set_base_delay_samples(v);
+            assert_eq!(f.base_delay_samples(), exp);
+        }
+        for (v, exp) in [
+            (-1.5, -0.95),
+            (f32::NEG_INFINITY, -0.95),
+            (1.5, 0.95),
+            (f32::INFINITY, 0.95),
+            (f32::NAN, 0.5),
+            (-0.7, -0.7),
+        ] {
+            f.set_feedback(v);
+            assert_eq!(f.feedback(), exp);
+        }
+        for (v, exp) in [
+            (-0.2, 0.0),
+            (f32::INFINITY, 1.0),
+            (f32::NAN, 0.5),
+            (0.25, 0.25),
+        ] {
+            f.set_mix(v);
+            assert_eq!(f.mix(), exp);
+        }
+    }
 }
