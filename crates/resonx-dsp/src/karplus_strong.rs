@@ -298,4 +298,39 @@ mod tests {
         one.trigger(440.0, 1.0);
         assert!(one.process_sample().is_finite() && one.process_sample().is_finite());
     }
+
+    fn mean_sq(samples: &[f32]) -> f32 {
+        samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32
+    }
+
+    #[test]
+    fn test_karplus_strong_velocity_amplitude_scaling() {
+        for bad_vel in [0.0, -0.5, f32::NEG_INFINITY, f32::NAN] {
+            let mut silent = KS::<1024>::new(44_100.0);
+            silent.trigger(440.0, bad_vel);
+            let mut out = [0.0; 256];
+            silent.process_block(&mut out);
+            assert!(out.iter().all(|s| s.to_bits() == 0));
+        }
+        let mut full = KS::<1024>::new(44_100.0);
+        let mut half = KS::<1024>::new(44_100.0);
+        let mut quarter = KS::<1024>::new(44_100.0);
+        let mut clamped = KS::<1024>::new(44_100.0);
+        full.trigger(440.0, 1.0);
+        half.trigger(440.0, 0.5);
+        quarter.trigger(440.0, 0.25);
+        clamped.trigger(440.0, f32::INFINITY);
+        let (mut f_buf, mut h_buf, mut q_buf, mut c_buf) =
+            ([0.0; 512], [0.0; 512], [0.0; 512], [0.0; 512]);
+        full.process_block(&mut f_buf);
+        half.process_block(&mut h_buf);
+        quarter.process_block(&mut q_buf);
+        clamped.process_block(&mut c_buf);
+        assert!(mean_sq(&f_buf) > 0.01);
+        for i in 0..512 {
+            assert_eq!(c_buf[i].to_bits(), f_buf[i].to_bits());
+            assert!(abs_f32(h_buf[i] - 0.5 * f_buf[i]) < 1e-6);
+            assert!(abs_f32(q_buf[i] - 0.25 * f_buf[i]) < 1e-6);
+        }
+    }
 }
