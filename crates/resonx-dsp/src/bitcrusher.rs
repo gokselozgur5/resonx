@@ -133,6 +133,7 @@ impl Default for BitCrusher {
 #[cfg(test)]
 mod tests {
     use super::BitCrusher;
+    use crate::math::abs_f32;
 
     #[test]
     fn test_bitcrusher_parameter_clamping_and_non_finite() {
@@ -165,5 +166,42 @@ mod tests {
         for s in bad {
             assert!(c.process_sample(s).is_finite());
         }
+    }
+
+    #[test]
+    fn test_bitcrusher_bit_depth_quantization_levels() {
+        let mut bit1 = BitCrusher::with_params(1.0, 1, 1.0);
+        for (x, exp) in [(0.4, 0.0), (0.6, 1.0), (-0.6, -1.0), (-0.5, -1.0)] {
+            assert_eq!(bit1.process_sample(x), exp);
+        }
+
+        let mut bit2 = BitCrusher::with_params(2.0, 1, 1.0);
+        for (x, exp) in [(0.3, 0.5), (-0.3, -0.5), (0.7, 0.5), (0.8, 1.0)] {
+            assert_eq!(bit2.process_sample(x), exp);
+        }
+
+        let mut bit4 = BitCrusher::with_params(4.0, 1, 1.0);
+        assert_eq!(bit4.process_sample(0.32), 0.375);
+        assert_eq!(bit4.process_sample(-0.32), -0.375);
+
+        let mut bit8 = BitCrusher::with_params(8.0, 1, 1.0);
+        assert!(abs_f32(bit8.process_sample(0.37) - 0.37) <= 1.0 / 256.0 + 1e-6);
+        let mut bit16 = BitCrusher::with_params(16.0, 1, 1.0);
+        assert!(abs_f32(bit16.process_sample(0.37) - 0.37) <= 1.0 / 65536.0 + 1e-6);
+    }
+
+    #[test]
+    fn test_bitcrusher_sample_and_hold_downsampling() {
+        let mut c = BitCrusher::with_params(16.0, 4, 1.0);
+        let inputs = [0.5, 0.9, -0.2, 0.1, -0.75, 0.3, 0.6, -0.8];
+        let expected = [0.5, 0.5, 0.5, 0.5, -0.75, -0.75, -0.75, -0.75];
+        for (x, exp) in inputs.into_iter().zip(expected) {
+            assert_eq!(c.process_sample(x), exp);
+        }
+
+        assert_eq!(c.process_sample(0.25), 0.25);
+        assert_eq!(c.process_sample(-0.5), 0.25);
+        c.set_downsample(1);
+        assert_eq!(c.process_sample(-0.5), -0.5);
     }
 }
