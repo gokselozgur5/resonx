@@ -264,4 +264,17 @@ mod tests {
         assert!(low.iter().all(|&s| s.is_finite() && (-1.2..=1.2).contains(&s)));
         assert!(high.iter().all(|&s| s.is_finite() && (-1.2..=1.2).contains(&s)));
     }
+
+    #[test]
+    fn test_oscillator_zero_and_negative_frequency_clamping() {
+        let mut osc = Oscillator::new(48000.0);
+        osc.set_frequency(-100.0);
+        for _ in 0..32 {
+            assert!(osc.next_sample().is_finite());
+        }
+        osc.set_frequency(0.0);
+        for _ in 0..32 {
+            assert!(osc.next_sample().is_finite());
+        }
+    }
 }
