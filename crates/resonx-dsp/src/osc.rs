@@ -153,4 +153,29 @@ mod tests {
         }
         assert!((zero_crossings - 100).abs() <= 2);
     }
+
+    #[test]
+    fn test_oscillator_clamping_and_reset_phase() {
+        let osc_min = Oscillator::new(-100.0);
+        assert_eq!(osc_min.sample_rate, 1.0);
+
+        let mut osc = Oscillator::new(44100.0);
+        osc.set_frequency(0.0);
+        assert_eq!(osc.freq_hz, 0.1);
+        osc.set_frequency(100_000.0);
+        assert_eq!(osc.freq_hz, 44100.0 * 0.49);
+
+        osc.set_pulse_width(0.0);
+        assert_eq!(osc.pulse_width, 0.01);
+        osc.set_pulse_width(1.5);
+        assert_eq!(osc.pulse_width, 0.99);
+
+        osc.set_waveform(Waveform::Sine);
+        osc.set_frequency(440.0);
+        let first = osc.next_sample();
+        osc.next_sample();
+        osc.next_sample();
+        osc.reset_phase();
+        assert_eq!(osc.next_sample(), first);
+    }
 }
