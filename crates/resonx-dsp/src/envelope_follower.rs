@@ -266,7 +266,7 @@ mod tests {
 
     #[test]
     fn test_envelope_follower_zero_input_decays_to_near_silence() {
-        let mut env = EnvelopeFollower::new(44100.0);
+        let mut env = super::EnvelopeFollower::new(44100.0);
         env.set_attack_ms(0.1);
         env.set_release_ms(5.0);
         for _ in 0..500 {
