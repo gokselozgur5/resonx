@@ -229,4 +229,15 @@ mod tests {
             assert!(osc.next_sample().is_finite());
         }
     }
+
+    #[test]
+    fn test_oscillator_reset_restores_initial_phase() {
+        let mut osc = Oscillator::new(44100.0);
+        osc.set_waveform(Waveform::Saw);
+        osc.set_frequency(220.0);
+        let first: Vec<f32> = (0..16).map(|_| osc.next_sample()).collect();
+        osc.reset_phase();
+        let second: Vec<f32> = (0..16).map(|_| osc.next_sample()).collect();
+        assert_eq!(first, second);
+    }
 }
