@@ -275,4 +275,16 @@ mod tests {
         assert_eq!(fast_tanh(f32::INFINITY), 1.0);
         assert_eq!(fast_tanh(f32::NEG_INFINITY), -1.0);
     }
+
+    #[test]
+    fn test_sanitize_and_clamp_finite_helpers() {
+        assert_eq!(sanitize_finite(0.5, 0.0), 0.5);
+        assert_eq!(sanitize_finite(f32::NAN, 0.25), 0.25);
+        assert_eq!(sanitize_finite(f32::INFINITY, -1.0), -1.0);
+        assert_eq!(sanitize_finite(f32::NEG_INFINITY, 0.0), 0.0);
+
+        assert_eq!(clamp_finite(2.0, 0.0, 1.0, 0.5), 1.0);
+        assert_eq!(clamp_finite(-2.0, 0.0, 1.0, 0.5), 0.0);
+        assert_eq!(clamp_finite(f32::NAN, 0.0, 1.0, 0.5), 0.5);
+    }
 }
