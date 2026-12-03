@@ -327,4 +327,20 @@ mod tests {
             assert!((-1.0..=1.0).contains(r));
         }
     }
+
+    #[test]
+    fn test_polysynth_note_off_and_zero_velocity_release() {
+        let mut synth = PolySynth::new(44100.0);
+        synth.note_on(60, 0.8);
+        assert!(synth.voices.iter().any(|v| v.is_active()));
+
+        synth.note_off(60);
+        let mut l = [0.0; 44100];
+        let mut r = [0.0; 44100];
+        synth.render_stereo(&mut l, &mut r);
+        assert!(synth.voices.iter().all(|v| !v.is_active()));
+
+        synth.note_on(64, 0.0);
+        assert!(synth.voices.iter().all(|v| !v.is_active()));
+    }
 }
