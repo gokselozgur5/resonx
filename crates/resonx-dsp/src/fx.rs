@@ -286,4 +286,24 @@ mod tests {
             assert!(l.is_finite() && r.is_finite());
         }
     }
+
+    #[test]
+    fn test_schroeder_reverb_clamping_dry_passthrough_and_silence() {
+        let mut verb = SchroederReverb::new();
+        verb.set_room_size(-1.0);
+        verb.set_wet(0.0);
+
+        for _ in 0..16 {
+            assert_eq!(verb.process_sample(0.0), 0.0);
+        }
+
+        assert_eq!(verb.process_sample(0.75), 0.75);
+
+        verb.set_room_size(2.0);
+        verb.set_wet(1.5);
+        for _ in 0..128 {
+            let out = verb.process_sample(0.2);
+            assert!(out.is_finite());
+        }
+    }
 }
