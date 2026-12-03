@@ -452,4 +452,15 @@ mod tests {
             assert!((out_r - r).abs() < 1e-6);
         }
     }
+
+    #[test]
+    fn test_stereo_flanger_non_finite_input_safety() {
+        let mut flanger = StereoFlanger::<64>::new(48_000.0);
+        for (l, r) in [(f32::NAN, 0.25), (0.25, f32::INFINITY), (f32::NEG_INFINITY, f32::NAN)] {
+            let (out_l, out_r) = flanger.process_frame(l, r);
+            assert!(out_l.is_finite() && out_r.is_finite());
+        }
+        let (rec_l, rec_r) = flanger.process_frame(0.1, -0.1);
+        assert!(rec_l.is_finite() && rec_r.is_finite());
+    }
 }
