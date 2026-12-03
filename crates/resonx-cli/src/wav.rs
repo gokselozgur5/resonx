@@ -74,4 +74,25 @@ mod tests {
 
         let _ = std::fs::remove_file(tmp_path);
     }
+
+    #[test]
+    fn test_wav_clamping_and_stereo_interleaving() {
+        let l = [2.5, -2.5, 0.0];
+        let r = [-1.0, 1.0, 0.5];
+        let tmp_path = std::env::temp_dir().join("resonx_test_clamp.wav");
+        write_wav_file(&tmp_path, 48000, &l, &r).unwrap();
+
+        let bytes = std::fs::read(&tmp_path).unwrap();
+        assert_eq!(bytes.len(), 44 + 3 * 4);
+        let l0 = i16::from_le_bytes([bytes[44], bytes[45]]);
+        let r0 = i16::from_le_bytes([bytes[46], bytes[47]]);
+        let l1 = i16::from_le_bytes([bytes[48], bytes[49]]);
+        let r1 = i16::from_le_bytes([bytes[50], bytes[51]]);
+        assert_eq!(l0, 32767);
+        assert_eq!(r0, -32767);
+        assert_eq!(l1, -32767);
+        assert_eq!(r1, 32767);
+
+        let _ = std::fs::remove_file(tmp_path);
+    }
 }
