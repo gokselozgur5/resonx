@@ -260,4 +260,20 @@ mod tests {
         }
         assert!(lp_low > hp_low * 4.0);
     }
+
+    #[test]
+    fn test_filters_non_finite_parameter_clamping() {
+        let mut moog = MoogLadderFilter::new(f32::NAN);
+        assert!(moog.sample_rate.is_finite());
+        moog.set_cutoff(f32::INFINITY);
+        moog.set_resonance(f32::NEG_INFINITY);
+        moog.set_drive(f32::NAN);
+        assert!(moog.process_sample(0.25).is_finite());
+
+        let mut svf = StateVariableFilter::new(f32::INFINITY);
+        svf.set_cutoff(f32::NAN);
+        svf.set_resonance(f32::INFINITY);
+        let out = svf.process_sample(0.25);
+        assert!(out.lowpass.is_finite() && out.bandpass.is_finite() && out.highpass.is_finite());
+    }
 }
