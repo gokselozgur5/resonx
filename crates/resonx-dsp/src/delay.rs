@@ -367,7 +367,7 @@ mod tests {
     }
 
     #[test]
-    fn test_stereo_delay_zero_input_silence() {
+    fn test_stereo_delay_zero_input_silence_extended() {
         let mut delay = StereoDelay::<64>::new();
         for _ in 0..32 {
             let (out_l, out_r) = delay.process_frame(0.0, 0.0);
