@@ -293,4 +293,14 @@ mod tests {
         assert_eq!(rm.process_sample(f32::NEG_INFINITY), 0.0);
         assert!(rm.process_sample(0.5).is_finite());
     }
+
+    #[test]
+    fn reset_restores_deterministic_carrier_phase() {
+        let mut rm = RingModulator::new(48_000.0);
+        rm.set_carrier_hz(440.0);
+        let first: Vec<f32> = (0..16).map(|_| rm.process_sample(0.5)).collect();
+        rm.reset();
+        let second: Vec<f32> = (0..16).map(|_| rm.process_sample(0.5)).collect();
+        assert_eq!(first, second);
+    }
 }
