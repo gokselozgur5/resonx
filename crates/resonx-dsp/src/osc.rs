@@ -178,4 +178,28 @@ mod tests {
         osc.reset_phase();
         assert_eq!(osc.next_sample(), first);
     }
+
+    #[test]
+    fn test_square_pulse_width_and_triangle_symmetry() {
+        let mut sq = Oscillator::new(1000.0);
+        sq.set_waveform(Waveform::Square);
+        sq.set_frequency(10.0);
+
+        sq.set_pulse_width(0.25);
+        let sum_narrow: f32 = (0..100).map(|_| sq.next_sample()).sum();
+
+        sq.reset_phase();
+        sq.set_pulse_width(0.75);
+        let sum_wide: f32 = (0..100).map(|_| sq.next_sample()).sum();
+        assert!(sum_narrow < 0.0 && sum_wide > 0.0);
+
+        let mut tri = Oscillator::new(100.0);
+        tri.set_waveform(Waveform::Triangle);
+        tri.set_frequency(1.0);
+        assert!((tri.next_sample() - (-1.0)).abs() < 1e-4);
+        for _ in 0..49 {
+            tri.next_sample();
+        }
+        assert!((tri.next_sample() - 1.0).abs() < 1e-4);
+    }
 }
