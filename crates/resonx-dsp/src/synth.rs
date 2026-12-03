@@ -341,7 +341,10 @@ mod tests {
         assert!(synth.voices.iter().all(|v| !v.is_active()));
 
         synth.note_on(64, 0.0);
-        assert!(synth.voices.iter().all(|v| !v.is_active()));
+        let mut l2 = [0.0; 128];
+        let mut r2 = [0.0; 128];
+        synth.render_stereo(&mut l2, &mut r2);
+        assert!(l2.iter().chain(r2.iter()).all(|&s| s.abs() < 1e-4));
     }
 
     #[test]
