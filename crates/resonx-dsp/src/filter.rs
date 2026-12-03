@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn test_moog_clamping_reset_and_zero_input_silence() {
-        let mut filter = MoogLadderFilter::new(0.0);
+        let filter = MoogLadderFilter::new(0.0);
         assert_eq!(filter.sample_rate, 1.0);
 
         let mut f = MoogLadderFilter::new(44100.0);
@@ -225,5 +225,39 @@ mod tests {
         f.process_sample(0.5);
         f.reset();
         assert_eq!(f.process_sample(1.0), first);
+    }
+
+    #[test]
+    fn test_svf_clamping_reset_and_mode_separation() {
+        let mut svf = StateVariableFilter::new(-48000.0);
+        assert_eq!(svf.sample_rate, 1.0);
+
+        svf = StateVariableFilter::new(44100.0);
+        svf.set_cutoff(1.0);
+        assert_eq!(svf.cutoff_hz, 10.0);
+        svf.set_cutoff(90_000.0);
+        assert_eq!(svf.cutoff_hz, 44100.0 * 0.49);
+        svf.set_resonance(-0.5);
+        assert_eq!(svf.resonance, 0.0);
+        svf.set_resonance(1.5);
+        assert_eq!(svf.resonance, 0.99);
+
+        svf.set_cutoff(1000.0);
+        svf.set_resonance(0.5);
+        let first = svf.process_sample(1.0);
+        svf.process_sample(0.25);
+        svf.reset();
+        assert_eq!(svf.process_sample(1.0).lowpass, first.lowpass);
+
+        svf.reset();
+        let mut lp_low = 0.0_f32;
+        let mut hp_low = 0.0_f32;
+        for i in 0..1000 {
+            let x = ((i as f32 / 44100.0) * 150.0 * 2.0 * PI).sin();
+            let out = svf.process_sample(x);
+            lp_low += out.lowpass * out.lowpass;
+            hp_low += out.highpass * out.highpass;
+        }
+        assert!(lp_low > hp_low * 4.0);
     }
 }
