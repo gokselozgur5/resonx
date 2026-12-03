@@ -287,4 +287,13 @@ mod tests {
         assert_eq!(clamp_finite(-2.0, 0.0, 1.0, 0.5), 0.0);
         assert_eq!(clamp_finite(f32::NAN, 0.0, 1.0, 0.5), 0.5);
     }
+
+    #[test]
+    fn test_db_linear_edge_cases_and_floor() {
+        assert_eq!(linear_to_db(0.0), -180.0);
+        assert_eq!(linear_to_db(-1.0), -180.0);
+        assert_eq!(linear_to_db(f32::NAN), -180.0);
+        assert!((linear_to_db(1.0) - 0.0).abs() < 1e-4);
+        assert!((db_to_linear(0.0) - 1.0).abs() < 1e-4);
+    }
 }
