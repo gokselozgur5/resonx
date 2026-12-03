@@ -355,4 +355,17 @@ mod tests {
             assert_eq!(block_verb.process_frame(0.0, 0.0), (0.0, 0.0));
         }
     }
+
+    #[test]
+    fn test_stereo_reverb_zero_mix_bypass() {
+        let mut verb = StereoReverb::new(48_000.0);
+        verb.set_mix(0.0);
+        for i in 0..32 {
+            let l = (i as f32 * 0.1).sin();
+            let r = (i as f32 * 0.1).cos();
+            let (out_l, out_r) = verb.process_frame(l, r);
+            assert!((out_l - l).abs() < 1e-6);
+            assert!((out_r - r).abs() < 1e-6);
+        }
+    }
 }
