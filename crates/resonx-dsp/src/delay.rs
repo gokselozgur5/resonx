@@ -343,4 +343,17 @@ mod tests {
         let (rec_l, rec_r) = delay.process_frame(0.1, -0.1);
         assert!(rec_l.is_finite() && rec_r.is_finite());
     }
+
+    #[test]
+    fn test_stereo_delay_reset_clears_buffers() {
+        let mut delay = StereoDelay::<64>::new();
+        delay.set_mix(1.0);
+        for _ in 0..16 {
+            let _ = delay.process_frame(0.8, -0.8);
+        }
+        delay.reset();
+        let (out_l, out_r) = delay.process_frame(0.0, 0.0);
+        assert_eq!(out_l, 0.0);
+        assert_eq!(out_r, 0.0);
+    }
 }
