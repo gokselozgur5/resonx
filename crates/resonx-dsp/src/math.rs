@@ -242,4 +242,15 @@ mod tests {
             assert!((-1.0..=1.0).contains(&s));
         }
     }
+
+    #[test]
+    fn test_fast_tanh_saturation_and_symmetry() {
+        assert_eq!(fast_tanh(0.0), 0.0);
+        assert_eq!(fast_tanh(10.0), 1.0);
+        assert_eq!(fast_tanh(-10.0), -1.0);
+        let pos = fast_tanh(0.75);
+        let neg = fast_tanh(-0.75);
+        assert!((pos + neg).abs() < 1e-6);
+        assert!(pos > 0.0 && pos < 1.0);
+    }
 }
