@@ -269,4 +269,13 @@ mod tests {
         let (pink_ratio, white_ratio) = (pink_low / pink_high, white_low / white_high);
         assert!(pink_low > pink_high * 8.0 && pink_ratio > white_ratio * 4.0);
     }
+
+    #[test]
+    fn output_stays_finite_and_bounded() {
+        let mut pn = super::PinkNoise::new(77);
+        for _ in 0..256 {
+            let s = pn.next_sample();
+            assert!(s.is_finite() && (-1.5..=1.5).contains(&s));
+        }
+    }
 }
