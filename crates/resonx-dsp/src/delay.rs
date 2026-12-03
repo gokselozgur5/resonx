@@ -365,4 +365,14 @@ mod tests {
         let (out_l, out_r) = delay.process_frame(0.5, -0.5);
         assert!(out_l.is_finite() && out_r.is_finite());
     }
+
+    #[test]
+    fn test_stereo_delay_zero_input_silence() {
+        let mut delay = StereoDelay::<64>::new();
+        for _ in 0..32 {
+            let (out_l, out_r) = delay.process_frame(0.0, 0.0);
+            assert_eq!(out_l, 0.0);
+            assert_eq!(out_r, 0.0);
+        }
+    }
 }
