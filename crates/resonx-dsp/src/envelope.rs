@@ -325,4 +325,14 @@ mod tests {
         assert_eq!(env.stage(), EnvelopeStage::Release);
         assert!(env.next_sample() <= peak);
     }
+
+    #[test]
+    fn test_lfo_non_finite_frequency_clamping() {
+        let mut lfo = Lfo::new(f32::NAN);
+        lfo.set_frequency(f32::INFINITY);
+        for _ in 0..16 {
+            let s = lfo.next_sample();
+            assert!(s.is_finite() && (-1.0..=1.0).contains(&s));
+        }
+    }
 }
