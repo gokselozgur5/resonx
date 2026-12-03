@@ -375,4 +375,14 @@ mod tests {
             assert_eq!(out_r, 0.0);
         }
     }
+
+    #[test]
+    fn test_delay_line_reset_clears_buffer() {
+        let mut line = DelayLine::<32>::new();
+        for _ in 0..8 {
+            line.write(0.9);
+        }
+        line.reset();
+        assert_eq!(line.read_linear(4.0), 0.0);
+    }
 }
