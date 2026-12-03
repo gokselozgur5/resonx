@@ -208,4 +208,12 @@ mod tests {
             assert!(block[i].is_finite() && (-0.6..=0.6).contains(&block[i]));
         }
     }
+
+    #[test]
+    fn non_finite_input_is_sanitized_to_zero() {
+        let lim = super::SoftLimiter::new();
+        assert_eq!(lim.process_sample(f32::NAN), 0.0);
+        let inf_out = lim.process_sample(f32::INFINITY);
+        assert!(inf_out.is_finite() && (-1.0..=1.0).contains(&inf_out));
+    }
 }
