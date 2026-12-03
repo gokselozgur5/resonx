@@ -290,4 +290,15 @@ mod tests {
         assert!(moog.process_sample(f32::NEG_INFINITY).is_finite());
         assert!(moog.process_sample(0.5).is_finite());
     }
+
+    #[test]
+    fn test_state_variable_filter_non_finite_input_safety() {
+        let mut svf = StateVariableFilter::new(44100.0);
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let out = svf.process_sample(bad);
+            assert!(out.lowpass.is_finite() && out.bandpass.is_finite() && out.highpass.is_finite());
+        }
+        let recovery = svf.process_sample(0.25);
+        assert!(recovery.lowpass.is_finite());
+    }
 }
