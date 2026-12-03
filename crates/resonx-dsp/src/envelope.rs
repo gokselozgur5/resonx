@@ -233,4 +233,32 @@ mod tests {
         let retriggered = env.next_sample();
         assert!(retriggered > rel_lvl);
     }
+
+    #[test]
+    fn test_lfo_clamping_and_period_accuracy() {
+        let mut lfo = Lfo::new(-100.0);
+        assert_eq!(lfo.sample_rate, 1.0);
+
+        lfo.set_frequency(0.0);
+        assert_eq!(lfo.freq_hz, 0.01);
+        lfo.set_frequency(200.0);
+        assert_eq!(lfo.freq_hz, 50.0);
+
+        let mut cycle_lfo = Lfo::new(100.0);
+        cycle_lfo.set_frequency(1.0);
+        let s0 = cycle_lfo.next_sample();
+        assert!(s0.abs() < 1e-4);
+
+        for _ in 0..24 {
+            cycle_lfo.next_sample();
+        }
+        let s_quarter = cycle_lfo.next_sample();
+        assert!((s_quarter - 1.0).abs() < 0.02);
+
+        for _ in 0..74 {
+            cycle_lfo.next_sample();
+        }
+        let s_wrap = cycle_lfo.next_sample();
+        assert!(s_wrap.abs() < 1e-4);
+    }
 }
