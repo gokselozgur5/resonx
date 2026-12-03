@@ -393,4 +393,14 @@ mod tests {
         assert_eq!(env.stage(), EnvelopeStage::Idle);
         assert_eq!(env.next_sample(), 0.0);
     }
+
+    #[test]
+    fn test_lfo_reset_restores_initial_phase() {
+        let mut lfo = Lfo::new(48000.0);
+        lfo.set_frequency(5.0);
+        let first: Vec<f32> = (0..16).map(|_| lfo.next_sample()).collect();
+        lfo.reset();
+        let second: Vec<f32> = (0..16).map(|_| lfo.next_sample()).collect();
+        assert_eq!(first, second);
+    }
 }
