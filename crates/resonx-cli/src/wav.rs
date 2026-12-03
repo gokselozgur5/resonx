@@ -143,4 +143,13 @@ mod tests {
         assert_eq!(bytes.len(), 48);
         let _ = std::fs::remove_file(tmp_path);
     }
+
+    #[test]
+    fn test_wav_non_finite_samples_do_not_panic() {
+        let tmp_path = std::env::temp_dir().join("resonx_test_nan.wav");
+        write_wav_file(&tmp_path, 44100, &[f32::NAN], &[f32::INFINITY]).unwrap();
+        let bytes = std::fs::read(&tmp_path).unwrap();
+        assert_eq!(bytes.len(), 48);
+        let _ = std::fs::remove_file(tmp_path);
+    }
 }
