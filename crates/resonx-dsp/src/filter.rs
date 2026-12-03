@@ -52,6 +52,7 @@ impl MoogLadderFilter {
 
     /// Processes one audio sample through the 4-pole ladder filter.
     pub fn process_sample(&mut self, input: f32) -> f32 {
+        let input = if input.is_finite() { input } else { 0.0 };
         let driven_input = fast_tanh(input * self.drive);
         let g = fast_tanh(PI * self.cutoff_hz / self.sample_rate);
         let k = 4.0 * self.resonance;
@@ -125,6 +126,7 @@ impl StateVariableFilter {
 
     /// Processes an input sample and computes LP, BP, HP, and Notch outputs.
     pub fn process_sample(&mut self, input: f32) -> SvfOutput {
+        let input = if input.is_finite() { input } else { 0.0 };
         let g = fast_tanh(PI * self.cutoff_hz / self.sample_rate);
         let k = 2.0 * (1.0 - self.resonance);
         let a1 = 1.0 / (1.0 + g * (g + k));
