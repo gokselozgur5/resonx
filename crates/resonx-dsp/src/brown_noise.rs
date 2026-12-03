@@ -254,4 +254,13 @@ mod tests {
         assert!(brown_low > brown_high * 64.0);
         assert!(brown_ratio > pink_ratio * 4.0 && brown_ratio > white_ratio * 64.0);
     }
+
+    #[test]
+    fn output_stays_finite_and_bounded() {
+        let mut bn = super::BrownNoise::new(99);
+        for _ in 0..256 {
+            let s = bn.next_sample();
+            assert!(s.is_finite() && (-1.5..=1.5).contains(&s));
+        }
+    }
 }
