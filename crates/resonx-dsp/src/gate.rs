@@ -359,4 +359,19 @@ mod tests {
         assert!(!gate.is_open());
         assert_eq!(gate.gain(), 0.0);
     }
+
+    #[test]
+    fn opens_above_threshold_and_closes_on_silence() {
+        let mut gate = super::NoiseGate::new(48_000.0);
+        gate.set_threshold_db(-20.0);
+        for _ in 0..200 {
+            gate.process_sample(0.5);
+        }
+        assert!(gate.is_open());
+        assert!(gate.gain() > 0.5);
+        for _ in 0..20_000 {
+            gate.process_sample(0.0);
+        }
+        assert!(!gate.is_open());
+    }
 }
