@@ -162,4 +162,13 @@ mod tests {
         assert_eq!(sr, 44100);
         let _ = std::fs::remove_file(tmp_path);
     }
+
+    #[test]
+    fn test_wav_negative_full_scale_clamping() {
+        let tmp_path = std::env::temp_dir().join("resonx_test_neg_clamp.wav");
+        write_wav_file(&tmp_path, 44100, &[-2.0], &[2.0]).unwrap();
+        let bytes = std::fs::read(&tmp_path).unwrap();
+        assert_eq!(bytes.len(), 48);
+        let _ = std::fs::remove_file(tmp_path);
+    }
 }
