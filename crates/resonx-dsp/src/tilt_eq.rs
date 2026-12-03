@@ -290,4 +290,11 @@ mod tests {
         eq.set_tilt_db(0.0);
         assert_eq!(eq.process_sample(0.42).to_bits(), 0.42_f32.to_bits());
     }
+
+    #[test]
+    fn non_finite_input_produces_finite_output() {
+        let mut eq = super::TiltEq::new(48_000.0);
+        assert!(eq.process_sample(f32::NAN).is_finite());
+        assert!(eq.process_sample(f32::INFINITY).is_finite());
+    }
 }
