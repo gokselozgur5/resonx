@@ -358,7 +358,7 @@ mod tests {
 
     #[test]
     fn test_stereo_reverb_zero_mix_bypass() {
-        let mut verb = StereoReverb::new(48_000.0);
+        let mut verb = StereoReverb::new();
         verb.set_mix(0.0);
         for i in 0..32 {
             let l = (i as f32 * 0.1).sin();
@@ -371,7 +371,7 @@ mod tests {
 
     #[test]
     fn test_stereo_reverb_non_finite_input_safety() {
-        let mut verb = StereoReverb::new(48_000.0);
+        let mut verb = StereoReverb::new();
         for (l, r) in [(f32::NAN, 0.25), (0.25, f32::INFINITY), (f32::NEG_INFINITY, f32::NAN)] {
             let (out_l, out_r) = verb.process_frame(l, r);
             assert!(out_l.is_finite() && out_r.is_finite());

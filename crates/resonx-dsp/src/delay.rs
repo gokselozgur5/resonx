@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn test_stereo_delay_zero_mix_bypass() {
-        let mut delay = StereoDelay::new(48_000.0);
+        let mut delay = StereoDelay::<64>::new();
         delay.set_mix(0.0);
         for i in 0..32 {
             let l = (i as f32 * 0.1).sin();
@@ -335,7 +335,7 @@ mod tests {
 
     #[test]
     fn test_stereo_delay_non_finite_input_safety() {
-        let mut delay = StereoDelay::new(48_000.0);
+        let mut delay = StereoDelay::<64>::new();
         for (l, r) in [(f32::NAN, 0.25), (0.25, f32::INFINITY), (f32::NEG_INFINITY, f32::NAN)] {
             let (out_l, out_r) = delay.process_frame(l, r);
             assert!(out_l.is_finite() && out_r.is_finite());
