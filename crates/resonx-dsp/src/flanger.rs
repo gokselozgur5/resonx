@@ -439,4 +439,17 @@ mod tests {
             fresh.process_frame(0.6, -0.3)
         );
     }
+
+    #[test]
+    fn test_stereo_flanger_zero_mix_bypass() {
+        let mut flanger = StereoFlanger::<64>::new(48_000.0);
+        flanger.set_mix(0.0);
+        for i in 0..16 {
+            let l = (i as f32 * 0.1).sin();
+            let r = (i as f32 * 0.1).cos();
+            let (out_l, out_r) = flanger.process_frame(l, r);
+            assert!((out_l - l).abs() < 1e-6);
+            assert!((out_r - r).abs() < 1e-6);
+        }
+    }
 }
