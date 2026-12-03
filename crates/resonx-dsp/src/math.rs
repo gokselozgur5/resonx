@@ -19,6 +19,16 @@ pub fn clamp_f32(v: f32, min: f32, max: f32) -> f32 {
     }
 }
 
+/// Returns `v` when finite, or `fallback` for NaN and infinities.
+#[inline]
+pub fn sanitize_finite(v: f32, fallback: f32) -> f32 {
+    if v.is_finite() {
+        v
+    } else {
+        fallback
+    }
+}
+
 /// Absolute value of an f32 without standard library or libm.
 #[inline]
 pub fn abs_f32(x: f32) -> f32 {
