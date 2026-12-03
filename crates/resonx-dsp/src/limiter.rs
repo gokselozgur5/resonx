@@ -228,9 +228,9 @@ mod tests {
     #[test]
     fn non_finite_ceiling_is_clamped() {
         let mut lim = super::SoftLimiter::new();
-        lim.set_ceiling_db(f32::NAN);
+        lim.set_ceiling(f32::NAN);
         assert!(lim.process_sample(0.5).is_finite());
-        lim.set_ceiling_db(f32::INFINITY);
+        lim.set_ceiling(f32::INFINITY);
         assert!(lim.process_sample(0.5).is_finite());
     }
 }
