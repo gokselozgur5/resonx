@@ -356,4 +356,13 @@ mod tests {
         assert_eq!(out_l, 0.0);
         assert_eq!(out_r, 0.0);
     }
+
+    #[test]
+    fn test_stereo_delay_feedback_and_mix_clamping() {
+        let mut delay = StereoDelay::<64>::new();
+        delay.set_feedback(f32::NAN);
+        delay.set_mix(f32::INFINITY);
+        let (out_l, out_r) = delay.process_frame(0.5, -0.5);
+        assert!(out_l.is_finite() && out_r.is_finite());
+    }
 }
