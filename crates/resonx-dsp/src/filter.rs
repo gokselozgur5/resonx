@@ -335,4 +335,12 @@ mod tests {
         moog.reset();
         assert_eq!(moog.process_sample(0.0), 0.0);
     }
+
+    #[test]
+    fn test_moog_ladder_cutoff_and_resonance_clamping() {
+        let mut moog = MoogLadderFilter::new(48000.0);
+        moog.set_cutoff(-50.0);
+        moog.set_resonance(10.0);
+        assert!(moog.process_sample(0.5).is_finite());
+    }
 }
