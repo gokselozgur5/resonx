@@ -304,4 +304,15 @@ mod tests {
             fresh.process_frame(0.6, -0.3)
         );
     }
+
+    #[test]
+    fn zero_mix_bypasses_chorus_and_handles_non_finite() {
+        let mut ch: StereoChorus<2048> = StereoChorus::new(48_000.0);
+        ch.set_mix(0.0);
+        let (l, r) = ch.process_frame(0.4, -0.6);
+        assert!((l - 0.4).abs() < 1e-6);
+        assert!((r + 0.6).abs() < 1e-6);
+        let (nl, nr) = ch.process_frame(f32::NAN, f32::INFINITY);
+        assert!(nl.is_finite() && nr.is_finite());
+    }
 }
