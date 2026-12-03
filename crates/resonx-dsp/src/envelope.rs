@@ -299,4 +299,15 @@ mod tests {
             assert!(s.is_finite() && (-1.0..=1.0).contains(&s));
         }
     }
+
+    #[test]
+    fn test_adsr_non_finite_parameter_clamping() {
+        let mut env = AdsrEnvelope::new(f32::NAN);
+        env.set_adsr(f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::NAN);
+        env.note_on();
+        for _ in 0..10 {
+            let s = env.next_sample();
+            assert!(s.is_finite() && (0.0..=1.0).contains(&s));
+        }
+    }
 }
