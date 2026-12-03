@@ -247,4 +247,13 @@ mod tests {
         let ratio = band_energy(&mut wl, [2, 3, 4]) / band_energy(&mut wh, [32, 48, 64]);
         assert!((0.5..=2.0).contains(&ratio));
     }
+
+    #[test]
+    fn reset_restores_initial_seed_sequence() {
+        let mut a = WN::new(12345);
+        let first = a.next_sample();
+        let _ = a.next_sample();
+        a.reset();
+        assert_eq!(a.next_sample(), first);
+    }
 }
