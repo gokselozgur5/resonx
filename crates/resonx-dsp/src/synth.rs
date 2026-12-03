@@ -343,4 +343,25 @@ mod tests {
         synth.note_on(64, 0.0);
         assert!(synth.voices.iter().all(|v| !v.is_active()));
     }
+
+    #[test]
+    fn test_polysynth_all_presets_produce_bounded_audio() {
+        let presets = [
+            PatchPreset::AnalogBass,
+            PatchPreset::BladePad,
+            PatchPreset::Acid303,
+            PatchPreset::SubPluck,
+        ];
+        for preset in presets {
+            let mut synth = PolySynth::new(48000.0);
+            synth.set_preset(preset);
+            synth.note_on(48, 0.85);
+            let mut l = [0.0; 512];
+            let mut r = [0.0; 512];
+            synth.render_stereo(&mut l, &mut r);
+            let energy: f32 = l.iter().chain(r.iter()).map(|s| s * s).sum();
+            assert!(energy > 1e-4);
+            assert!(l.iter().chain(r.iter()).all(|s| s.is_finite() && (-1.0..=1.0).contains(s)));
+        }
+    }
 }
