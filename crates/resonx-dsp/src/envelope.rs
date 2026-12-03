@@ -261,4 +261,27 @@ mod tests {
         let s_wrap = cycle_lfo.next_sample();
         assert!(s_wrap.abs() < 1e-4);
     }
+
+    #[test]
+    fn test_adsr_zero_sustain_and_rapid_gate_off() {
+        let mut env = AdsrEnvelope::new(1000.0);
+        env.set_attack(0.005);
+        env.set_decay(0.005);
+        env.set_sustain(0.0);
+        env.set_release(0.005);
+
+        env.gate_on();
+        for _ in 0..3 {
+            env.next_sample();
+        }
+        assert_eq!(env.stage(), EnvelopeStage::Attack);
+
+        env.gate_off();
+        assert_eq!(env.stage(), EnvelopeStage::Release);
+        for _ in 0..10 {
+            env.next_sample();
+        }
+        assert_eq!(env.stage(), EnvelopeStage::Idle);
+        assert_eq!(env.next_sample(), 0.0);
+    }
 }
