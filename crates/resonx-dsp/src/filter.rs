@@ -325,4 +325,14 @@ mod tests {
         let out = svf.process_sample(0.5);
         assert!(out.lowpass.is_finite() && out.bandpass.is_finite() && out.highpass.is_finite());
     }
+
+    #[test]
+    fn test_moog_ladder_reset_clears_state() {
+        let mut moog = MoogLadderFilter::new(48000.0);
+        for _ in 0..16 {
+            let _ = moog.process_sample(0.75);
+        }
+        moog.reset();
+        assert_eq!(moog.process_sample(0.0), 0.0);
+    }
 }
