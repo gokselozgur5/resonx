@@ -111,4 +111,27 @@ mod tests {
         assert_eq!(bytes_mismatch.len(), 44 + 4);
         let _ = std::fs::remove_file(tmp_mismatch);
     }
+
+    #[test]
+    fn test_wav_header_metadata_fields() {
+        let l = [0.0; 10];
+        let r = [0.0; 10];
+        let tmp_path = std::env::temp_dir().join("resonx_test_meta.wav");
+        write_wav_file(&tmp_path, 48000, &l, &r).unwrap();
+
+        let bytes = std::fs::read(&tmp_path).unwrap();
+        let riff_size = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
+        let channels = u16::from_le_bytes(bytes[22..24].try_into().unwrap());
+        let sample_rate = u32::from_le_bytes(bytes[24..28].try_into().unwrap());
+        let byte_rate = u32::from_le_bytes(bytes[28..32].try_into().unwrap());
+        let data_size = u32::from_le_bytes(bytes[40..44].try_into().unwrap());
+
+        assert_eq!(channels, 2);
+        assert_eq!(sample_rate, 48000);
+        assert_eq!(byte_rate, 48000 * 4);
+        assert_eq!(data_size, 40);
+        assert_eq!(riff_size, 36 + 40);
+
+        let _ = std::fs::remove_file(tmp_path);
+    }
 }
