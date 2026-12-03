@@ -219,4 +219,14 @@ mod tests {
         assert!(has_pos && has_neg);
         assert!(samples.iter().all(|&s| (-1.0..=1.0).contains(&s)));
     }
+
+    #[test]
+    fn test_oscillator_non_finite_parameter_clamping() {
+        let mut osc = Oscillator::new(f32::NAN);
+        osc.set_frequency(f32::INFINITY);
+        osc.set_pulse_width(f32::NAN);
+        for _ in 0..32 {
+            assert!(osc.next_sample().is_finite());
+        }
+    }
 }
