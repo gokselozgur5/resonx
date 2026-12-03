@@ -195,4 +195,35 @@ mod tests {
             assert!(!out.notch.is_nan());
         }
     }
+
+    #[test]
+    fn test_moog_clamping_reset_and_zero_input_silence() {
+        let mut filter = MoogLadderFilter::new(0.0);
+        assert_eq!(filter.sample_rate, 1.0);
+
+        let mut f = MoogLadderFilter::new(44100.0);
+        f.set_cutoff(-10.0);
+        assert_eq!(f.cutoff_hz, 10.0);
+        f.set_cutoff(100_000.0);
+        assert_eq!(f.cutoff_hz, 44100.0 * 0.49);
+
+        f.set_resonance(-1.0);
+        assert_eq!(f.resonance, 0.0);
+        f.set_resonance(2.0);
+        assert_eq!(f.resonance, 0.98);
+
+        f.set_drive(0.0);
+        assert_eq!(f.drive, 0.1);
+        f.set_drive(50.0);
+        assert_eq!(f.drive, 10.0);
+
+        for _ in 0..32 {
+            assert_eq!(f.process_sample(0.0), 0.0);
+        }
+
+        let first = f.process_sample(1.0);
+        f.process_sample(0.5);
+        f.reset();
+        assert_eq!(f.process_sample(1.0), first);
+    }
 }
