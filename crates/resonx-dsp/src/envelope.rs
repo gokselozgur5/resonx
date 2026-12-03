@@ -310,4 +310,19 @@ mod tests {
             assert!(s.is_finite() && (0.0..=1.0).contains(&s));
         }
     }
+
+    #[test]
+    fn test_adsr_early_note_off_enters_release() {
+        let mut env = AdsrEnvelope::new(44100.0);
+        env.set_adsr(0.1, 0.1, 0.5, 0.01);
+        env.note_on();
+        let mut peak = 0.0_f32;
+        for _ in 0..20 {
+            peak = env.next_sample();
+        }
+        assert!(peak > 0.0 && peak < 1.0);
+        env.note_off();
+        assert_eq!(env.stage(), EnvelopeStage::Release);
+        assert!(env.next_sample() <= peak);
+    }
 }
