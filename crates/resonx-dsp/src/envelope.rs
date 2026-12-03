@@ -370,4 +370,17 @@ mod tests {
         let val = env.next_sample();
         assert!((0.0..=1.0).contains(&val));
     }
+
+    #[test]
+    fn test_adsr_zero_time_attack_and_release() {
+        let mut env = AdsrEnvelope::new(48000.0);
+        env.set_attack(0.0);
+        env.set_release(0.0);
+        env.gate_on();
+        assert!(env.next_sample().is_finite());
+        env.gate_off();
+        for _ in 0..8 {
+            assert!(env.next_sample().is_finite());
+        }
+    }
 }
