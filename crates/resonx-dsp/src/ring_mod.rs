@@ -284,4 +284,13 @@ mod tests {
             assert!((y - x).abs() < 1e-6);
         }
     }
+
+    #[test]
+    fn non_finite_input_is_sanitized_to_zero() {
+        let mut rm = RingModulator::new(48_000.0);
+        assert_eq!(rm.process_sample(f32::NAN), 0.0);
+        assert_eq!(rm.process_sample(f32::INFINITY), 0.0);
+        assert_eq!(rm.process_sample(f32::NEG_INFINITY), 0.0);
+        assert!(rm.process_sample(0.5).is_finite());
+    }
 }
