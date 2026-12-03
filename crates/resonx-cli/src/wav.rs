@@ -134,4 +134,13 @@ mod tests {
 
         let _ = std::fs::remove_file(tmp_path);
     }
+
+    #[test]
+    fn test_wav_single_sample_stereo_encoding() {
+        let tmp_path = std::env::temp_dir().join("resonx_test_single.wav");
+        write_wav_file(&tmp_path, 44100, &[0.5], &[-0.5]).unwrap();
+        let bytes = std::fs::read(&tmp_path).unwrap();
+        assert_eq!(bytes.len(), 48);
+        let _ = std::fs::remove_file(tmp_path);
+    }
 }
