@@ -240,4 +240,15 @@ mod tests {
         let second: Vec<f32> = (0..16).map(|_| osc.next_sample()).collect();
         assert_eq!(first, second);
     }
+
+    #[test]
+    fn test_oscillator_triangle_waveform_bounds() {
+        let mut osc = Oscillator::new(48000.0);
+        osc.set_waveform(Waveform::Triangle);
+        osc.set_frequency(440.0);
+        let samples: Vec<f32> = (0..256).map(|_| osc.next_sample()).collect();
+        assert!(samples.iter().all(|&s| (-1.0..=1.0).contains(&s)));
+        assert!(samples.iter().any(|&s| s > 0.8));
+        assert!(samples.iter().any(|&s| s < -0.8));
+    }
 }
