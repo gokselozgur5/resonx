@@ -253,4 +253,10 @@ mod tests {
         assert!((pos + neg).abs() < 1e-6);
         assert!(pos > 0.0 && pos < 1.0);
     }
+
+    #[test]
+    fn test_fast_tanh_infinities_saturate_to_unit_bounds() {
+        assert_eq!(fast_tanh(f32::INFINITY), 1.0);
+        assert_eq!(fast_tanh(f32::NEG_INFINITY), -1.0);
+    }
 }
