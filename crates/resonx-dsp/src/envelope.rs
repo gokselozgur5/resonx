@@ -383,4 +383,14 @@ mod tests {
             assert!(env.next_sample().is_finite());
         }
     }
+
+    #[test]
+    fn test_adsr_reset_returns_to_idle() {
+        let mut env = AdsrEnvelope::new(48000.0);
+        env.gate_on();
+        let _ = env.next_sample();
+        env.reset();
+        assert_eq!(env.stage(), EnvelopeStage::Idle);
+        assert_eq!(env.next_sample(), 0.0);
+    }
 }
