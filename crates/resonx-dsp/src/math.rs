@@ -229,4 +229,17 @@ mod tests {
         assert!((fast_exp2(-1.0) - 0.5).abs() < 1e-4);
         assert!((fast_exp2(2.5) - 5.656854).abs() < 1e-2);
     }
+
+    #[test]
+    fn test_clamp_f32_and_fast_sin_bounds() {
+        assert_eq!(clamp_f32(-5.0, 0.0, 1.0), 0.0);
+        assert_eq!(clamp_f32(5.0, 0.0, 1.0), 1.0);
+        assert_eq!(clamp_f32(0.5, 0.0, 1.0), 0.5);
+
+        for i in -180..=180 {
+            let rad = (i as f32) * PI / 180.0;
+            let s = fast_sin(rad);
+            assert!((-1.0..=1.0).contains(&s));
+        }
+    }
 }
