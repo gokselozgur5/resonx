@@ -18,8 +18,9 @@ pub struct MoogLadderFilter {
 impl MoogLadderFilter {
     /// Creates a new Moog ladder filter at specified sample rate.
     pub fn new(sample_rate: f32) -> Self {
+        let sr = if sample_rate.is_finite() { sample_rate.max(1.0) } else { 44100.0 };
         Self {
-            sample_rate: sample_rate.max(1.0),
+            sample_rate: sr,
             cutoff_hz: 1000.0,
             resonance: 0.1,
             drive: 1.0,
@@ -29,7 +30,8 @@ impl MoogLadderFilter {
 
     /// Sets cutoff frequency in Hertz clamped between 10 Hz and Nyquist.
     pub fn set_cutoff(&mut self, cutoff: f32) {
-        self.cutoff_hz = clamp_f32(cutoff, 10.0, self.sample_rate * 0.49);
+        let safe_cutoff = if cutoff.is_finite() { cutoff } else { 1000.0 };
+        self.cutoff_hz = clamp_f32(safe_cutoff, 10.0, self.sample_rate * 0.49);
     }
 
     /// Sets filter resonance in range `0.0..0.98`.
@@ -39,7 +41,8 @@ impl MoogLadderFilter {
 
     /// Sets drive amount (`1.0` = normal clean, `> 1.0` = warm saturation).
     pub fn set_drive(&mut self, drive: f32) {
-        self.drive = clamp_f32(drive, 0.1, 10.0);
+        let safe_drive = if drive.is_finite() { drive } else { 1.0 };
+        self.drive = clamp_f32(safe_drive, 0.1, 10.0);
     }
 
     /// Resets internal filter state.
@@ -93,8 +96,9 @@ pub struct StateVariableFilter {
 impl StateVariableFilter {
     /// Creates a new SVF at specified sample rate.
     pub fn new(sample_rate: f32) -> Self {
+        let sr = if sample_rate.is_finite() { sample_rate.max(1.0) } else { 44100.0 };
         Self {
-            sample_rate: sample_rate.max(1.0),
+            sample_rate: sr,
             cutoff_hz: 1000.0,
             resonance: 0.5,
             ic1eq: 0.0,
@@ -104,7 +108,8 @@ impl StateVariableFilter {
 
     /// Sets cutoff frequency in Hertz.
     pub fn set_cutoff(&mut self, cutoff: f32) {
-        self.cutoff_hz = clamp_f32(cutoff, 10.0, self.sample_rate * 0.49);
+        let safe_cutoff = if cutoff.is_finite() { cutoff } else { 1000.0 };
+        self.cutoff_hz = clamp_f32(safe_cutoff, 10.0, self.sample_rate * 0.49);
     }
 
     /// Sets Q/resonance factor (0.0 = critically damped, 1.0 = sharp peak).
