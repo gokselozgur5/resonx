@@ -305,4 +305,11 @@ mod tests {
             .zip(expected.iter())
             .all(|(a, b)| a.to_bits() == b.to_bits()));
     }
+
+    #[test]
+    fn non_finite_input_produces_finite_output() {
+        let mut ts = super::TransientShaper::new(48_000.0);
+        assert!(ts.process_sample(f32::NAN).is_finite());
+        assert!(ts.process_sample(f32::INFINITY).is_finite());
+    }
 }
