@@ -278,4 +278,11 @@ mod tests {
         assert_eq!(block_slew, fresh);
         assert_eq!(block_slew.value(), 0.0);
     }
+
+    #[test]
+    fn non_finite_input_preserves_finite_state() {
+        let mut slew = super::SlewLimiter::new(48_000.0);
+        assert!(slew.process_sample(f32::NAN).is_finite());
+        assert!(slew.process_sample(f32::INFINITY).is_finite());
+    }
 }
