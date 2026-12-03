@@ -341,4 +341,12 @@ mod tests {
         assert!(!block_gate.is_open());
         assert_eq!(block_gate.gain(), 0.0);
     }
+
+    #[test]
+    fn non_finite_input_keeps_gate_closed() {
+        let mut gate = super::NoiseGate::new(48_000.0);
+        assert_eq!(gate.process_sample(f32::NAN), 0.0);
+        assert!(!gate.is_open());
+        assert_eq!(gate.process_sample(f32::INFINITY), 0.0);
+    }
 }
