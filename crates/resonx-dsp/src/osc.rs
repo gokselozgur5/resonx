@@ -202,4 +202,21 @@ mod tests {
         }
         assert!((tri.next_sample() - 1.0).abs() < 1e-4);
     }
+
+    #[test]
+    fn test_poly_blep_boundaries_and_noise_distribution() {
+        assert_eq!(poly_blep(0.5, 0.0), 0.0);
+        assert_eq!(poly_blep(0.5, -0.1), 0.0);
+        assert_eq!(poly_blep(0.5, 0.05), 0.0);
+        assert!((poly_blep(0.0, 0.1) - (-1.0)).abs() < 1e-6);
+        assert!((poly_blep(0.95, 0.1) - 0.25).abs() < 1e-6);
+
+        let mut noise = Oscillator::new(44100.0);
+        noise.set_waveform(Waveform::Noise);
+        let samples: Vec<f32> = (0..500).map(|_| noise.next_sample()).collect();
+        let has_pos = samples.iter().any(|&s| s > 0.5);
+        let has_neg = samples.iter().any(|&s| s < -0.5);
+        assert!(has_pos && has_neg);
+        assert!(samples.iter().all(|&s| (-1.0..=1.0).contains(&s)));
+    }
 }
