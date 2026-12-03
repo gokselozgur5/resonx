@@ -248,4 +248,13 @@ mod tests {
             stage.process_block(&mut []);
         }
     }
+
+    #[test]
+    fn non_finite_input_and_mute_produce_zero() {
+        let mut stage = GainStage::with_gain_db(6.0);
+        assert_eq!(stage.process_sample(f32::NAN), 0.0);
+        assert_eq!(stage.process_sample(f32::INFINITY), 0.0);
+        stage.set_mute(true);
+        assert_eq!(stage.process_sample(0.75), 0.0);
+    }
 }
