@@ -76,6 +76,11 @@ impl AdsrEnvelope {
         }
     }
 
+    pub fn reset(&mut self) {
+        self.stage = EnvelopeStage::Idle;
+        self.current_level = 0.0;
+    }
+
     pub fn stage(&self) -> EnvelopeStage {
         self.stage
     }
@@ -143,6 +148,10 @@ impl Lfo {
 
     pub fn set_frequency(&mut self, freq: f32) {
         self.freq_hz = clamp_f32(freq, 0.01, 50.0);
+    }
+
+    pub fn reset(&mut self) {
+        self.phase = 0.0;
     }
 
     pub fn next_sample(&mut self) -> f32 {
