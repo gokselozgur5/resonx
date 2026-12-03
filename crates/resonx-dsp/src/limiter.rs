@@ -224,4 +224,13 @@ mod tests {
         let neg_inf = lim.process_sample(f32::NEG_INFINITY);
         assert!(neg_inf.is_finite() && (-1.0..=1.0).contains(&neg_inf));
     }
+
+    #[test]
+    fn non_finite_ceiling_is_clamped() {
+        let mut lim = super::SoftLimiter::new();
+        lim.set_ceiling_db(f32::NAN);
+        assert!(lim.process_sample(0.5).is_finite());
+        lim.set_ceiling_db(f32::INFINITY);
+        assert!(lim.process_sample(0.5).is_finite());
+    }
 }
