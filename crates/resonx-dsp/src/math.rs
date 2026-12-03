@@ -193,4 +193,40 @@ mod tests {
         assert_eq!(linear_to_db(0.0), -180.0);
         assert_eq!(linear_to_db(f32::NAN), -180.0);
     }
+
+    #[test]
+    fn test_abs_f32_and_floor_approx() {
+        assert_eq!(abs_f32(3.25), 3.25);
+        assert_eq!(abs_f32(-3.25), 3.25);
+        assert_eq!(abs_f32(-0.0).to_bits(), 0.0_f32.to_bits());
+        assert!(abs_f32(f32::NAN).is_nan());
+
+        assert_eq!(2.9_f32.floor_approx(), 2.0);
+        assert_eq!(2.0_f32.floor_approx(), 2.0);
+        assert_eq!((-2.1_f32).floor_approx(), -3.0);
+        assert_eq!((-2.0_f32).floor_approx(), -2.0);
+    }
+
+    #[test]
+    fn test_fast_cos_accuracy() {
+        for i in 0..360 {
+            let rad = (i as f32) * PI / 180.0;
+            let approx = fast_cos(rad);
+            #[cfg(feature = "std")]
+            {
+                let diff = abs_f32(rad.cos() - approx);
+                assert!(diff < 1e-4, "cos({rad}) diff={diff} exceeds 1e-4");
+            }
+            assert!((-1.0..=1.0).contains(&approx));
+        }
+    }
+
+    #[test]
+    fn test_fast_exp2_boundaries_and_accuracy() {
+        assert_eq!(fast_exp2(-25.0), 0.0);
+        assert!((fast_exp2(0.0) - 1.0).abs() < 1e-5);
+        assert!((fast_exp2(1.0) - 2.0).abs() < 1e-4);
+        assert!((fast_exp2(-1.0) - 0.5).abs() < 1e-4);
+        assert!((fast_exp2(2.5) - 5.656854).abs() < 1e-2);
+    }
 }
