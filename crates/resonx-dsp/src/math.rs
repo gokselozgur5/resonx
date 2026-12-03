@@ -29,6 +29,12 @@ pub fn sanitize_finite(v: f32, fallback: f32) -> f32 {
     }
 }
 
+/// Sanitizes non-finite inputs to `fallback` and clamps to `[min, max]`.
+#[inline]
+pub fn clamp_finite(v: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    clamp_f32(sanitize_finite(v, fallback), min, max)
+}
+
 /// Absolute value of an f32 without standard library or libm.
 #[inline]
 pub fn abs_f32(x: f32) -> f32 {
