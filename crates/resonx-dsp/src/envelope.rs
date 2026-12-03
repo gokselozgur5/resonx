@@ -26,8 +26,13 @@ pub struct AdsrEnvelope {
 
 impl AdsrEnvelope {
     pub fn new(sample_rate: f32) -> Self {
+        let sample_rate = if sample_rate.is_finite() {
+            sample_rate.max(1.0)
+        } else {
+            44100.0
+        };
         Self {
-            sample_rate: sample_rate.max(1.0),
+            sample_rate,
             stage: EnvelopeStage::Idle,
             current_level: 0.0,
             attack_sec: 0.01,
@@ -38,19 +43,27 @@ impl AdsrEnvelope {
     }
 
     pub fn set_attack(&mut self, sec: f32) {
-        self.attack_sec = clamp_f32(sec, 0.001, 10.0);
+        if sec.is_finite() {
+            self.attack_sec = clamp_f32(sec, 0.001, 10.0);
+        }
     }
 
     pub fn set_decay(&mut self, sec: f32) {
-        self.decay_sec = clamp_f32(sec, 0.001, 10.0);
+        if sec.is_finite() {
+            self.decay_sec = clamp_f32(sec, 0.001, 10.0);
+        }
     }
 
     pub fn set_sustain(&mut self, lvl: f32) {
-        self.sustain_lvl = clamp_f32(lvl, 0.0, 1.0);
+        if lvl.is_finite() {
+            self.sustain_lvl = clamp_f32(lvl, 0.0, 1.0);
+        }
     }
 
     pub fn set_release(&mut self, sec: f32) {
-        self.release_sec = clamp_f32(sec, 0.001, 10.0);
+        if sec.is_finite() {
+            self.release_sec = clamp_f32(sec, 0.001, 10.0);
+        }
     }
 
     pub fn gate_on(&mut self) {
@@ -116,8 +129,13 @@ pub struct Lfo {
 
 impl Lfo {
     pub fn new(sample_rate: f32) -> Self {
+        let sample_rate = if sample_rate.is_finite() {
+            sample_rate.max(1.0)
+        } else {
+            44100.0
+        };
         Self {
-            sample_rate: sample_rate.max(1.0),
+            sample_rate,
             freq_hz: 1.0,
             phase: 0.0,
         }
@@ -303,8 +321,11 @@ mod tests {
     #[test]
     fn test_adsr_non_finite_parameter_clamping() {
         let mut env = AdsrEnvelope::new(f32::NAN);
-        env.set_adsr(f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::NAN);
-        env.note_on();
+        env.set_attack(f32::NAN);
+        env.set_decay(f32::INFINITY);
+        env.set_sustain(f32::NEG_INFINITY);
+        env.set_release(f32::NAN);
+        env.gate_on();
         for _ in 0..10 {
             let s = env.next_sample();
             assert!(s.is_finite() && (0.0..=1.0).contains(&s));
@@ -314,14 +335,17 @@ mod tests {
     #[test]
     fn test_adsr_early_note_off_enters_release() {
         let mut env = AdsrEnvelope::new(44100.0);
-        env.set_adsr(0.1, 0.1, 0.5, 0.01);
-        env.note_on();
+        env.set_attack(0.1);
+        env.set_decay(0.1);
+        env.set_sustain(0.5);
+        env.set_release(0.01);
+        env.gate_on();
         let mut peak = 0.0_f32;
         for _ in 0..20 {
             peak = env.next_sample();
         }
         assert!(peak > 0.0 && peak < 1.0);
-        env.note_off();
+        env.gate_off();
         assert_eq!(env.stage(), EnvelopeStage::Release);
         assert!(env.next_sample() <= peak);
     }
