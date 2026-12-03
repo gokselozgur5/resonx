@@ -281,4 +281,13 @@ mod tests {
         let out = svf.process_sample(0.25);
         assert!(out.lowpass.is_finite() && out.bandpass.is_finite() && out.highpass.is_finite());
     }
+
+    #[test]
+    fn test_moog_ladder_non_finite_input_safety() {
+        let mut moog = MoogLadderFilter::new(44100.0);
+        assert!(moog.process_sample(f32::NAN).is_finite());
+        assert!(moog.process_sample(f32::INFINITY).is_finite());
+        assert!(moog.process_sample(f32::NEG_INFINITY).is_finite());
+        assert!(moog.process_sample(0.5).is_finite());
+    }
 }
