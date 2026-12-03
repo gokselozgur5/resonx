@@ -312,4 +312,12 @@ mod tests {
         block_comp.reset();
         assert_eq!(block_comp, fresh);
     }
+
+    #[test]
+    fn non_finite_input_is_sanitized_to_zero() {
+        let mut comp = super::Compressor::new(48_000.0);
+        assert_eq!(comp.process_sample(f32::NAN), 0.0);
+        assert_eq!(comp.process_sample(f32::INFINITY), 0.0);
+        assert_eq!(comp.process_sample(f32::NEG_INFINITY), 0.0);
+    }
 }
