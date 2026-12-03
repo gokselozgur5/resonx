@@ -196,4 +196,13 @@ mod tests {
         assert_eq!(blocker.process_sample(f32::NAN), 0.0);
         assert_eq!(blocker.process_sample(f32::INFINITY), 0.0);
     }
+
+    #[test]
+    fn non_finite_pole_is_clamped_safely() {
+        let mut blocker = super::DcBlocker::with_pole(f32::NAN);
+        assert!(blocker.pole().is_finite());
+        blocker.set_pole(f32::INFINITY);
+        assert!(blocker.pole().is_finite());
+        assert!(blocker.process_sample(0.5).is_finite());
+    }
 }
