@@ -378,11 +378,12 @@ mod tests {
 
     #[test]
     fn test_delay_line_reset_clears_buffer() {
-        let mut line = DelayLine::<32>::new();
+        let mut delay = StereoDelay::<32>::new();
+        delay.set_feedback(0.5);
         for _ in 0..8 {
-            line.write(0.9);
+            let _ = delay.process_frame(0.9, 0.9);
         }
-        line.reset();
-        assert_eq!(line.read_linear(4.0), 0.0);
+        delay.reset();
+        assert_eq!(delay.process_frame(0.0, 0.0), (0.0, 0.0));
     }
 }
