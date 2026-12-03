@@ -303,4 +303,17 @@ mod tests {
         let recovery = svf.process_sample(0.25);
         assert!(recovery.lowpass.is_finite());
     }
+
+    #[test]
+    fn test_svf_reset_clears_state() {
+        let mut svf = StateVariableFilter::new(48000.0);
+        for _ in 0..16 {
+            let _ = svf.process_sample(0.75);
+        }
+        svf.reset();
+        let out = svf.process_sample(0.0);
+        assert_eq!(out.lowpass, 0.0);
+        assert_eq!(out.bandpass, 0.0);
+        assert_eq!(out.highpass, 0.0);
+    }
 }
