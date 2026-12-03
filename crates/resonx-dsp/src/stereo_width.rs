@@ -215,4 +215,12 @@ mod tests {
         sw.process_block(&mut tail_l, &mut short_r);
         assert_eq!(tail_l[1], 0.9);
     }
+
+    #[test]
+    fn zero_width_collapses_stereo_to_mono() {
+        let mut sw = super::StereoWidth::new();
+        sw.set_width(0.0);
+        let (l, r) = sw.process_frame(0.8, -0.2);
+        assert!((l - r).abs() < 1e-6);
+    }
 }
