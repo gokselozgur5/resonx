@@ -306,4 +306,22 @@ mod tests {
             assert!(out.is_finite());
         }
     }
+
+    #[test]
+    fn test_ping_pong_delay_impulse_echoes() {
+        let mut delay = StereoPingPongDelay::new(1000.0);
+        delay.set_delay_time(0.01);
+        delay.set_feedback(0.5);
+        delay.set_wet(1.0);
+
+        let (l0, r0) = delay.process_sample(1.0, 0.0);
+        assert_eq!((l0, r0), (0.0, 0.0));
+
+        let mut max_r = 0.0_f32;
+        for _ in 0..30 {
+            let (_l, r) = delay.process_sample(0.0, 0.0);
+            max_r = max_r.max(r.abs());
+        }
+        assert!(max_r > 0.1);
+    }
 }
