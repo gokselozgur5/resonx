@@ -263,4 +263,19 @@ mod tests {
         assert_eq!(block_env, fresh);
         assert_eq!(block_env.level(), 0.0);
     }
+
+    #[test]
+    fn test_envelope_follower_zero_input_decays_to_near_silence() {
+        let mut env = EnvelopeFollower::new(44100.0);
+        env.set_attack_ms(0.1);
+        env.set_release_ms(5.0);
+        for _ in 0..500 {
+            env.process_sample(1.0);
+        }
+        assert!(env.level() > 0.9);
+        for _ in 0..5000 {
+            env.process_sample(0.0);
+        }
+        assert!(env.level() < 1e-4);
+    }
 }
