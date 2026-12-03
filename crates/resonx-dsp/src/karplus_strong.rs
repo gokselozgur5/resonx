@@ -437,4 +437,18 @@ mod tests {
         KS::<0>::default().process_block(&mut zero_buf);
         assert!(zero_buf.iter().all(|s| s.to_bits() == 0));
     }
+
+    #[test]
+    fn pluck_decays_to_silence_over_time() {
+        let mut ks = KS::<256>::new(48_000.0);
+        ks.trigger(220.0, 1.0);
+        let mut peak_late = 0.0_f32;
+        for i in 0..4000 {
+            let s = ks.process_sample();
+            if i > 3500 {
+                peak_late = peak_late.max(s.abs());
+            }
+        }
+        assert!(peak_late < 0.5);
+    }
 }
