@@ -188,4 +188,49 @@ mod tests {
             assert!((-1.0..=1.0).contains(&s));
         }
     }
+
+    #[test]
+    fn test_adsr_clamping_and_idle_gate_off() {
+        let mut env = AdsrEnvelope::new(0.0);
+        assert_eq!(env.sample_rate, 1.0);
+        assert!(!env.is_active());
+
+        env.gate_off();
+        assert_eq!(env.stage(), EnvelopeStage::Idle);
+
+        env.set_attack(-5.0);
+        env.set_decay(99.0);
+        env.set_sustain(2.5);
+        env.set_release(0.0);
+        assert_eq!(env.attack_sec, 0.001);
+        assert_eq!(env.decay_sec, 10.0);
+        assert_eq!(env.sustain_lvl, 1.0);
+        assert_eq!(env.release_sec, 0.001);
+    }
+
+    #[test]
+    fn test_adsr_retrigger_during_release_is_click_free() {
+        let mut env = AdsrEnvelope::new(1000.0);
+        env.set_attack(0.002);
+        env.set_decay(0.002);
+        env.set_sustain(0.8);
+        env.set_release(0.01);
+
+        env.gate_on();
+        for _ in 0..5 {
+            env.next_sample();
+        }
+        assert_eq!(env.stage(), EnvelopeStage::Sustain);
+        assert!(env.is_active());
+
+        env.gate_off();
+        let rel_lvl = env.next_sample();
+        assert_eq!(env.stage(), EnvelopeStage::Release);
+        assert!(rel_lvl > 0.0 && rel_lvl < 0.8);
+
+        env.gate_on();
+        assert_eq!(env.stage(), EnvelopeStage::Attack);
+        let retriggered = env.next_sample();
+        assert!(retriggered > rel_lvl);
+    }
 }
