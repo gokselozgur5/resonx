@@ -316,4 +316,13 @@ mod tests {
         assert_eq!(out.bandpass, 0.0);
         assert_eq!(out.highpass, 0.0);
     }
+
+    #[test]
+    fn test_svf_cutoff_and_resonance_clamping() {
+        let mut svf = StateVariableFilter::new(48000.0);
+        svf.set_cutoff(f32::NAN);
+        svf.set_resonance(f32::INFINITY);
+        let out = svf.process_sample(0.5);
+        assert!(out.lowpass.is_finite() && out.bandpass.is_finite() && out.highpass.is_finite());
+    }
 }
