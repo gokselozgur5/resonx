@@ -251,4 +251,17 @@ mod tests {
         assert!(samples.iter().any(|&s| s > 0.8));
         assert!(samples.iter().any(|&s| s < -0.8));
     }
+
+    #[test]
+    fn test_oscillator_pulse_width_clamping() {
+        let mut osc = Oscillator::new(48000.0);
+        osc.set_waveform(Waveform::Square);
+        osc.set_frequency(440.0);
+        osc.set_pulse_width(0.0);
+        let low: Vec<f32> = (0..128).map(|_| osc.next_sample()).collect();
+        osc.set_pulse_width(1.0);
+        let high: Vec<f32> = (0..128).map(|_| osc.next_sample()).collect();
+        assert!(low.iter().all(|&s| s.is_finite() && (-1.2..=1.2).contains(&s)));
+        assert!(high.iter().all(|&s| s.is_finite() && (-1.2..=1.2).contains(&s)));
+    }
 }
