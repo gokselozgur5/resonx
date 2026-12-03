@@ -364,4 +364,14 @@ mod tests {
             assert!(l.iter().chain(r.iter()).all(|s| s.is_finite() && (-1.0..=1.0).contains(s)));
         }
     }
+
+    #[test]
+    fn test_polysynth_idle_silence_and_mismatched_buffers() {
+        let mut synth = PolySynth::new(44100.0);
+        let mut l = [0.0; 128];
+        let mut r = [0.0; 64];
+        synth.render_stereo(&mut l, &mut r);
+        assert!(l.iter().all(|&s| s == 0.0));
+        assert!(r.iter().all(|&s| s == 0.0));
+    }
 }
