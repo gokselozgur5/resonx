@@ -152,4 +152,14 @@ mod tests {
         assert_eq!(bytes.len(), 48);
         let _ = std::fs::remove_file(tmp_path);
     }
+
+    #[test]
+    fn test_wav_44100_sample_rate_header_bytes() {
+        let tmp_path = std::env::temp_dir().join("resonx_test_44100.wav");
+        write_wav_file(&tmp_path, 44100, &[0.0], &[0.0]).unwrap();
+        let bytes = std::fs::read(&tmp_path).unwrap();
+        let sr = u32::from_le_bytes(bytes[24..28].try_into().unwrap());
+        assert_eq!(sr, 44100);
+        let _ = std::fs::remove_file(tmp_path);
+    }
 }
