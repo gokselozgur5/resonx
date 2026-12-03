@@ -260,4 +260,11 @@ mod tests {
         mix_wf.process_block(&mut block);
         assert_eq!(block, expected);
     }
+
+    #[test]
+    fn non_finite_input_produces_finite_output() {
+        let wf = super::Wavefolder::new();
+        assert!(wf.process_sample(f32::NAN).is_finite());
+        assert!(wf.process_sample(f32::INFINITY).is_finite());
+    }
 }
