@@ -273,4 +273,15 @@ mod tests {
         assert_eq!(block, expected);
         assert_eq!(b, s);
     }
+
+    #[test]
+    fn zero_mix_bypasses_ring_modulation() {
+        let mut rm = RingModulator::new(48_000.0);
+        rm.set_carrier_hz(440.0);
+        rm.set_mix(0.0);
+        for x in [0.0, 0.25, -0.5, 0.8] {
+            let y = rm.process_sample(x);
+            assert!((y - x).abs() < 1e-6);
+        }
+    }
 }
