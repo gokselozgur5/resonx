@@ -244,4 +244,12 @@ mod tests {
             (4.0, 3, 0.75)
         );
     }
+
+    #[test]
+    fn zero_mix_bypasses_bitcrusher() {
+        let mut bc = super::BitCrusher::new();
+        bc.set_mix(0.0);
+        assert!((bc.process_sample(0.37) - 0.37).abs() < 1e-6);
+        assert!(bc.process_sample(f32::NAN).is_finite());
+    }
 }
