@@ -95,4 +95,20 @@ mod tests {
 
         let _ = std::fs::remove_file(tmp_path);
     }
+
+    #[test]
+    fn test_wav_empty_and_mismatched_lengths() {
+        let tmp_empty = std::env::temp_dir().join("resonx_test_empty.wav");
+        write_wav_file(&tmp_empty, 44100, &[], &[]).unwrap();
+        let bytes_empty = std::fs::read(&tmp_empty).unwrap();
+        assert_eq!(bytes_empty.len(), 44);
+        assert_eq!(u32::from_le_bytes(bytes_empty[40..44].try_into().unwrap()), 0);
+        let _ = std::fs::remove_file(tmp_empty);
+
+        let tmp_mismatch = std::env::temp_dir().join("resonx_test_mismatch.wav");
+        write_wav_file(&tmp_mismatch, 44100, &[0.5, -0.5, 0.25], &[0.1]).unwrap();
+        let bytes_mismatch = std::fs::read(&tmp_mismatch).unwrap();
+        assert_eq!(bytes_mismatch.len(), 44 + 4);
+        let _ = std::fs::remove_file(tmp_mismatch);
+    }
 }
