@@ -216,4 +216,12 @@ mod tests {
         let inf_out = lim.process_sample(f32::INFINITY);
         assert!(inf_out.is_finite() && (-1.0..=1.0).contains(&inf_out));
     }
+
+    #[test]
+    fn zero_input_and_neg_infinity_are_safe() {
+        let lim = super::SoftLimiter::new();
+        assert_eq!(lim.process_sample(0.0), 0.0);
+        let neg_inf = lim.process_sample(f32::NEG_INFINITY);
+        assert!(neg_inf.is_finite() && (-1.0..=1.0).contains(&neg_inf));
+    }
 }
