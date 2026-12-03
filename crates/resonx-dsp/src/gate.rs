@@ -349,4 +349,14 @@ mod tests {
         assert!(!gate.is_open());
         assert_eq!(gate.process_sample(f32::INFINITY), 0.0);
     }
+
+    #[test]
+    fn zero_input_remains_silent_and_closed() {
+        let mut gate = super::NoiseGate::new(48_000.0);
+        for _ in 0..64 {
+            assert_eq!(gate.process_sample(0.0), 0.0);
+        }
+        assert!(!gate.is_open());
+        assert_eq!(gate.gain(), 0.0);
+    }
 }
