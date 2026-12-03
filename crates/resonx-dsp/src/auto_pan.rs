@@ -311,4 +311,14 @@ mod tests {
         b.process_block(&mut tail_l, &mut short_r);
         assert_eq!(tail_l[1], 0.9);
     }
+
+    #[test]
+    fn center_pan_and_zero_depth_preserve_mono_balance() {
+        let mut pan = AutoPan::new(48_000.0);
+        pan.set_depth(0.0);
+        pan.set_center_pan(0.0);
+        let (l, r) = pan.process_frame(0.5, 0.5);
+        assert!((l - r).abs() < 1e-6);
+        assert!(l.is_finite() && r.is_finite());
+    }
 }
