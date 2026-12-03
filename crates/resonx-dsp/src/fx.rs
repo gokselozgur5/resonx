@@ -260,4 +260,30 @@ mod tests {
             assert!((-2.0..=2.0).contains(&out));
         }
     }
+
+    #[test]
+    fn test_ping_pong_clamping_dry_passthrough_and_silence() {
+        let mut delay = StereoPingPongDelay::new(44100.0);
+        delay.set_delay_time(-1.0);
+        delay.set_feedback(2.0);
+        delay.set_wet(0.0);
+
+        for _ in 0..16 {
+            let (l, r) = delay.process_sample(0.0, 0.0);
+            assert_eq!(l, 0.0);
+            assert_eq!(r, 0.0);
+        }
+
+        let (dry_l, dry_r) = delay.process_sample(0.6, -0.4);
+        assert_eq!(dry_l, 0.6);
+        assert_eq!(dry_r, -0.4);
+
+        delay.set_delay_time(10.0);
+        delay.set_feedback(-0.5);
+        delay.set_wet(1.5);
+        for _ in 0..64 {
+            let (l, r) = delay.process_sample(0.25, -0.25);
+            assert!(l.is_finite() && r.is_finite());
+        }
+    }
 }
