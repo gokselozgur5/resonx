@@ -359,4 +359,15 @@ mod tests {
             assert!(s.is_finite() && (-1.0..=1.0).contains(&s));
         }
     }
+
+    #[test]
+    fn test_adsr_sustain_clamping_bounds() {
+        let mut env = AdsrEnvelope::new(48000.0);
+        env.set_attack(0.0);
+        env.set_decay(0.0);
+        env.set_sustain(2.5);
+        env.gate_on();
+        let val = env.next_sample();
+        assert!((0.0..=1.0).contains(&val));
+    }
 }
