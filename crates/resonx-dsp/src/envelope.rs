@@ -284,4 +284,19 @@ mod tests {
         assert_eq!(env.stage(), EnvelopeStage::Idle);
         assert_eq!(env.next_sample(), 0.0);
     }
+
+    #[test]
+    fn test_lfo_frequency_change_keeps_bounded_output() {
+        let mut lfo = Lfo::new(44100.0);
+        lfo.set_frequency(2.0);
+        for _ in 0..200 {
+            let s = lfo.next_sample();
+            assert!(s.is_finite() && (-1.0..=1.0).contains(&s));
+        }
+        lfo.set_frequency(25.0);
+        for _ in 0..200 {
+            let s = lfo.next_sample();
+            assert!(s.is_finite() && (-1.0..=1.0).contains(&s));
+        }
+    }
 }
