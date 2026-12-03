@@ -319,4 +319,17 @@ mod tests {
             assert_eq!(block_delay.process_frame(0.0, 0.0), (0.0, 0.0));
         }
     }
+
+    #[test]
+    fn test_stereo_delay_zero_mix_bypass() {
+        let mut delay = StereoDelay::new(48_000.0);
+        delay.set_mix(0.0);
+        for i in 0..32 {
+            let l = (i as f32 * 0.1).sin();
+            let r = (i as f32 * 0.1).cos();
+            let (out_l, out_r) = delay.process_frame(l, r);
+            assert!((out_l - l).abs() < 1e-6);
+            assert!((out_r - r).abs() < 1e-6);
+        }
+    }
 }
