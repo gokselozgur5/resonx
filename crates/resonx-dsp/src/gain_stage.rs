@@ -257,4 +257,13 @@ mod tests {
         stage.set_mute(true);
         assert_eq!(stage.process_sample(0.75), 0.0);
     }
+
+    #[test]
+    fn phase_inversion_flips_signal_polarity() {
+        let mut stage = GainStage::with_gain_db(0.0);
+        let normal = stage.process_sample(0.42);
+        stage.set_invert_phase(true);
+        let inverted = stage.process_sample(0.42);
+        assert!((normal + inverted).abs() < 1e-6);
+    }
 }
