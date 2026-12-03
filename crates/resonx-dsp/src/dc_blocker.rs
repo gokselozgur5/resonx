@@ -189,4 +189,11 @@ mod tests {
         assert_eq!(block_blocker.pole(), 0.96);
         assert_eq!(block_blocker.process_sample(0.4), 0.4);
     }
+
+    #[test]
+    fn non_finite_input_is_sanitized_to_zero() {
+        let mut blocker = super::DcBlocker::new();
+        assert_eq!(blocker.process_sample(f32::NAN), 0.0);
+        assert_eq!(blocker.process_sample(f32::INFINITY), 0.0);
+    }
 }
