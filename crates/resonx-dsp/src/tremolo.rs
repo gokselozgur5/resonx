@@ -321,4 +321,16 @@ mod tests {
         b.process_block(&mut tail_l, &mut short_r);
         assert_eq!(tail_l[1], 0.9);
     }
+
+    #[test]
+    fn zero_depth_passes_signal_unattenuated() {
+        let mut trem = StereoTremolo::new(48_000.0);
+        trem.set_depth(0.0);
+        trem.set_rate_hz(5.0);
+        for _ in 0..16 {
+            let (l, r) = trem.process_frame(0.75, -0.25);
+            assert!((l - 0.75).abs() < 1e-6);
+            assert!((r + 0.25).abs() < 1e-6);
+        }
+    }
 }
